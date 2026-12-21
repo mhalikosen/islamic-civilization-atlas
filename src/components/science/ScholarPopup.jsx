@@ -6,7 +6,7 @@
  */
 
 import { useMemo } from 'react';
-import { FIELD_COLORS, FIELD_NAMES, PERIODS } from './ScienceLayerView';
+import { FIELD_COLORS, FIELD_NAMES, PERIODS, PeriodLabel } from './ScienceLayerView';
 import '../../styles/science_layer_popup.css';
 
 /* ── Route category meta ── */
@@ -64,12 +64,6 @@ const POP_T = {
   },
 };
 
-/* ── Period label helper ── */
-const getPeriodLabel = (periodId, lang) => {
-  const p = PERIODS.find(x => x.id === periodId);
-  return p ? `${p.label[lang] || p.label.en} (${p.range})` : periodId;
-};
-
 export default function ScholarPopup({
   scholar, lang, onClose, onScholarClick, onRouteClick,
   onNavigateAlam, onNavigateYaqut,
@@ -78,6 +72,7 @@ export default function ScholarPopup({
   const t = POP_T[lang] || POP_T.en;
   const isRTL = lang === 'ar';
   const s = scholar;
+  const period = PERIODS.find(p => p.id === s.period);
   const name = s.name?.[lang] || s.name?.en || '';
   const fullName = s.full_name?.[lang] || s.full_name?.ar || '';
 
@@ -149,10 +144,12 @@ export default function ScholarPopup({
       </div>
 
       {/* Period */}
-      <div className="sci-popup-section sci-popup-inline">
-        <span className="sci-popup-label">{t.period}:</span>
-        <span className="sci-popup-value">{getPeriodLabel(s.period, lang)}</span>
-      </div>
+      {period && (
+        <div className="sci-popup-section sci-popup-inline">
+          <span className="sci-popup-label">{t.period}:</span>
+          <span className="sci-popup-value"><PeriodLabel period={period} lang={lang} /></span>
+        </div>
+      )}
 
       {/* Key Contribution */}
       {s.key_contribution && (

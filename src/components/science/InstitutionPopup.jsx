@@ -20,7 +20,7 @@ const LABELS = {
     founded: 'Founded', declined: 'Declined', city: 'City',
     fields: 'Fields', scholars: 'Key Scholars',
     context: 'Scholarly Context', modernParallel: 'Modern Parallel',
-    close: 'Close', ce: 'CE', ah: 'AH',
+    close: 'Close', ce: 'CE',
     institutionTypes: {
       academy: 'Academy / Library',
       madrasa: 'Madrasa',
@@ -33,7 +33,7 @@ const LABELS = {
     founded: 'Kuruluş', declined: 'Çöküş', city: 'Şehir',
     fields: 'Alanlar', scholars: 'Önemli Alimler',
     context: 'Akademik Bağlam', modernParallel: 'Modern Karşılık',
-    close: 'Kapat', ce: 'MS', ah: 'AH',
+    close: 'Kapat', ce: 'MS',
     institutionTypes: {
       academy: 'Akademi / Kütüphane',
       madrasa: 'Medrese',
@@ -46,7 +46,7 @@ const LABELS = {
     founded: 'التأسيس', declined: 'الانهيار', city: 'المدينة',
     fields: 'المجالات', scholars: 'أبرز العلماء',
     context: 'السياق العلمي', modernParallel: 'المقابل المعاصر',
-    close: 'إغلاق', ce: 'م', ah: 'هـ',
+    close: 'إغلاق', ce: 'م',
     institutionTypes: {
       academy: 'أكاديمية / مكتبة',
       madrasa: 'مدرسة',
@@ -111,11 +111,6 @@ const FIELD_NAMES = {
 };
 
 /* ── Helpers ── */
-function ceToHijri(ce) {
-  if (!ce) return '';
-  return Math.round((ce - 622) * (33 / 32));
-}
-
 function t(obj, lang) {
   if (!obj) return '';
   if (typeof obj === 'string') return obj;
@@ -224,8 +219,6 @@ export default function InstitutionPopup({
               <span className="sl-popup__inst-meta-icon">🏗️</span>
               <span>
                 {L.founded}: <strong>{founded} {L.ce}</strong>
-                {' / '}
-                <span className="sl-popup__hijri">{ceToHijri(founded)} {L.ah}</span>
               </span>
             </div>
           )}

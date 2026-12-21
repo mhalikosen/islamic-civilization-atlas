@@ -26,7 +26,7 @@ const ROUTE_CAT_NAMES = {
 /* ── i18n ── */
 const SB_T = {
   tr: {
-    search: 'Alim, kurum ara…', fields: 'Alanlar', periods: 'Dönemler',
+    search: 'Âlim, kurum ara…', fields: 'Alanlar', periods: 'Dönemler',
     results: 'Sonuçlar', clear: 'Temizle', routes: 'Güzergâhlar',
     noResults: 'Sonuç bulunamadı.', showAll: 'Tümünü göster',
     scholars: 'Alimler', institutions: 'Kurumlar', founded: 'kur.',
@@ -153,7 +153,7 @@ export default function ScienceLayerSidebar({
               ref={searchRef}
               className="sci-search"
               type="text"
-              placeholder={tr.search}
+              placeholder={tr.search} aria-label={tr.search}
               value={searchQuery}
               onChange={e => onSearchChange(e.target.value)}
               dir={lang === 'ar' ? 'rtl' : 'ltr'}
@@ -196,11 +196,12 @@ export default function ScienceLayerSidebar({
                     key={p.id}
                     className={`sci-period${active ? ' active' : ''}`}
                     style={{ '--p-c': p.color, borderColor: active ? p.color : 'transparent', background: active ? `${p.color}22` : undefined }}
+                    aria-pressed={active}
                     onClick={() => onTogglePeriod(p.id)}
                   >
                     <span className="sci-period-bar" style={{ background: p.color }} />
                     <span className="sci-period-name">{p.label[lang] || p.label.en}</span>
-                    <span className="sci-period-range">{p.range}</span>
+                    {p.range && <span className="sci-period-range" dir="ltr">{p.range}</span>}
                   </button>
                 );
               })}

@@ -1,3 +1,4 @@
+import { addBasemap } from '../../config/basemap';
 import { useEffect, useRef, useState, useMemo } from 'react';
 import L from 'leaflet';
 
@@ -5,8 +6,6 @@ const eTitle = (e, lang) => lang === 'ar' ? (e.title_ar || e.title) : lang === '
 
 
 /* ═══ Map config ═══ */
-const TILE_URL = 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
-const TILE_ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> &copy; <a href="https://carto.com/">CARTO</a>';
 const CENTER = [33, 36];
 const ZOOM = 5;
 
@@ -40,9 +39,20 @@ const TYPE_ICONS = {
   muslim_victory: '🏆', muslim_defeat: '💔', crusader_defeat: '💔',
 };
 
+// The control selects an actual polygon snapshot, never an intervening year.
+function snapshotYears(boundaries) {
+  const years = new Set();
+  for (const boundary of boundaries) {
+    for (const snap of boundary.snapshots || []) {
+      if (snap.polygon && Number.isInteger(snap.year)) years.add(snap.year);
+    }
+  }
+  return [...years].sort((a, b) => a - b);
+}
+
 export default function SalibiyyatMap({
   lang, tr, events, allEvents, castles, sources, sourceMap,
-  boundaries, boundaryYears, routes, clusters,
+  boundaries, routes, clusters,
   selectedId, selectedEvent, selectedCastleId, selectedCastle,
   onSelectEvent, onSelectCastle, eventClusterMap,
 }) {
@@ -58,7 +68,9 @@ export default function SalibiyyatMap({
   const [showRoutes, setShowRoutes] = useState(false);
   const [showBoundaries, setShowBoundaries] = useState(true);
   const [showCastles, setShowCastles] = useState(true);
-  const [boundaryYear, setBoundaryYear] = useState(1187);
+  const [selectedYear, setSelectedYear] = useState(1187);
+  const boundaryYears = useMemo(() => snapshotYears(boundaries), [boundaries]);
+  const boundaryYear = boundaryYears.includes(selectedYear) ? selectedYear : boundaryYears[0];
 
   /* ── Initialize map ── */
   useEffect(() => {
@@ -67,7 +79,7 @@ export default function SalibiyyatMap({
       center: CENTER, zoom: ZOOM,
       zoomControl: false, attributionControl: true,
     });
-    L.tileLayer(TILE_URL, { attribution: TILE_ATTR, maxZoom: 18 }).addTo(map);
+    addBasemap(map);
     L.control.zoom({ position: 'topright' }).addTo(map);
     mapRef.current = map;
     return () => { map.remove(); mapRef.current = null; };
@@ -150,7 +162,7 @@ export default function SalibiyyatMap({
     const map = mapRef.current;
     if (!map) return;
     if (boundaryLayerRef.current) { map.removeLayer(boundaryLayerRef.current); }
-    if (!showBoundaries) return;
+    if (!showBoundaries || boundaryYear == null) return;
 
     const group = L.layerGroup();
     boundaries.forEach(b => {
@@ -268,7 +280,8 @@ export default function SalibiyyatMap({
 
       {/* Map controls */}
       <div className="sal-map-controls">
-        <button className={`sal-map-ctrl${showBoundaries ? ' active' : ''}`}
+        <button className={`sal-map-ctrl${showBoundaries && boundaryYears.length ? ' active' : ''}`}
+          disabled={!boundaryYears.length} aria-label={tr.boundaries}
           onClick={() => setShowBoundaries(p => !p)} title={tr.boundaries}>
           🗺
         </button>
@@ -283,25 +296,20 @@ export default function SalibiyyatMap({
       </div>
 
       {/* Boundary year slider */}
-      {showBoundaries && (
+      {showBoundaries && boundaryYears.length > 0 && (
         <div className="sal-boundary-slider">
           <label className="sal-slider-label">{tr.boundaries}: <strong>{boundaryYear}</strong></label>
-          <input type="range"
-            min={boundaryYears.length > 0 ? Math.min(...boundaryYears) : 1099}
-            max={boundaryYears.length > 0 ? Math.max(...boundaryYears) : 1268}
-            step={1}
-            value={boundaryYear}
-            onChange={e => setBoundaryYear(Number(e.target.value))}
-            list="sal-boundary-years"
+          <input type="range" dir="ltr" min={0} max={boundaryYears.length - 1} step={1}
+            disabled={boundaryYears.length === 1}
+            value={boundaryYears.indexOf(boundaryYear)}
+            aria-label={tr.boundaries} aria-valuetext={String(boundaryYear)}
+            onChange={e => setSelectedYear(boundaryYears[Number(e.target.value)])}
             className="sal-slider-input" />
-          <datalist id="sal-boundary-years">
-            {boundaryYears.map(y => <option key={y} value={y} />)}
-          </datalist>
-          <div className="sal-slider-ticks">
+          <div className="sal-slider-ticks" dir="ltr">
             {boundaryYears.map(y => (
               <button key={y}
                 className={`sal-tick${boundaryYear === y ? ' active' : ''}`}
-                onClick={() => setBoundaryYear(y)}>
+                aria-pressed={boundaryYear === y} onClick={() => setSelectedYear(y)}>
                 {y}
               </button>
             ))}

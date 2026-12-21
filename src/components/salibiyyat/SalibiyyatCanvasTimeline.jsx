@@ -6,8 +6,6 @@ const HEADER_HEIGHT = 40;
 const PADDING_X = 60;
 const PADDING_Y = 20;
 const DOT_RADIUS = 4;
-const MIN_YEAR = 1096;
-const MAX_YEAR = 1466;
 
 const SOURCE_ORDER = ['IA', 'AS', 'MQ', 'US', 'IS', 'ID'];
 
@@ -16,15 +14,14 @@ const SOURCE_ORDER = ['IA', 'AS', 'MQ', 'US', 'IS', 'ID'];
  * Ported from standalone CanvasTimeline.jsx
  *
  * Props:
- *   events   — events array
- *   sources  — sources array
- *   filters  — { source: 'all'|shortCode, type: 'all'|typeCode }
+ *   events   — dated events matching the selected source and type
+ *   minYear, maxYear — bounds of these events
  *   srcColors — { shortCode: '#hex' }
  *   srcNames  — { shortCode: 'name' }
  *   eventTypeLabels — { typeCode: 'label' }
  */
 export default function SalibiyyatCanvasTimeline({
-  events = [], sources = [], filters = {},
+  lang = 'tr', events: filteredEvents, minYear, maxYear,
   srcColors = {}, srcNames = {}, eventTypeLabels = {}
 }) {
   const canvasRef = useRef(null);
@@ -42,21 +39,14 @@ export default function SalibiyyatCanvasTimeline({
   const getYear = (e) => e.year !== undefined ? e.year : e.y;
   const getSrc = (e) => e.source_short || e.s;
   const getType = (e) => e.type || e.t;
-  const getTitle = (e) => e.title || e.n;
+  const getTitle = (e) => e[`title_${lang}`] || e.title || e.n;
   const getLoc = (e) => e.location || e.l;
   const getCluster = (e) => e.cluster_id || e.c;
 
-  const filteredEvents = events.filter(e => {
-    if (getYear(e) === null || getYear(e) === undefined) return false;
-    if (filters.source !== 'all' && getSrc(e) !== filters.source) return false;
-    if (filters.type !== 'all' && getType(e) !== filters.type) return false;
-    return true;
-  });
-
-  const activeSources = SOURCE_ORDER.filter(s => {
-    if (filters.source !== 'all') return s === filters.source;
-    return filteredEvents.some(e => getSrc(e) === s);
-  });
+  const span = Math.max(1, maxYear - minYear);
+  const activeSources = [...new Set(filteredEvents.map(getSrc))].sort((a, b) =>
+    SOURCE_ORDER.indexOf(a) - SOURCE_ORDER.indexOf(b)
+  );
 
   const totalHeight = HEADER_HEIGHT + PADDING_Y + activeSources.length * (LANE_HEIGHT + LANE_GAP);
 
@@ -73,15 +63,16 @@ export default function SalibiyyatCanvasTimeline({
 
   const yearToX = useCallback((year) => {
     const st = stateRef.current;
-    const contentWidth = dimensions.w - PADDING_X * 2;
-    return PADDING_X + ((year - MIN_YEAR) / (MAX_YEAR - MIN_YEAR)) * contentWidth * st.scale + st.offsetX;
-  }, [dimensions.w]);
+    const contentWidth = Math.max(1, dimensions.w - PADDING_X * 2);
+    return PADDING_X + (minYear === maxYear ? 0.5 : (year - minYear) / span) * contentWidth * st.scale + st.offsetX;
+  }, [dimensions.w, minYear, maxYear, span]);
 
   const xToYear = useCallback((x) => {
     const st = stateRef.current;
-    const contentWidth = dimensions.w - PADDING_X * 2;
-    return Math.round(MIN_YEAR + ((x - PADDING_X - st.offsetX) / (contentWidth * st.scale)) * (MAX_YEAR - MIN_YEAR));
-  }, [dimensions.w]);
+    const contentWidth = Math.max(1, dimensions.w - PADDING_X * 2);
+    if (minYear === maxYear) return minYear;
+    return Math.round(minYear + ((x - PADDING_X - st.offsetX) / (contentWidth * st.scale)) * span);
+  }, [dimensions.w, minYear, maxYear, span]);
 
   const laneY = useCallback((srcShort) => {
     const idx = activeSources.indexOf(srcShort);
@@ -122,7 +113,8 @@ export default function SalibiyyatCanvasTimeline({
     ctx.fillStyle = 'rgba(138,126,108,0.7)';
     ctx.textAlign = 'center';
 
-    for (let y = Math.ceil(MIN_YEAR / gridStep) * gridStep; y <= MAX_YEAR; y += gridStep) {
+    const gridStart = minYear === maxYear ? minYear : Math.ceil(minYear / gridStep) * gridStep;
+    for (let y = gridStart; y <= maxYear; y += gridStep) {
       const x = yearToX(y);
       if (x < 20 || x > w - 20) continue;
       ctx.beginPath();
@@ -142,7 +134,7 @@ export default function SalibiyyatCanvasTimeline({
       ctx.fillStyle = srcColors[src] || '#888';
       ctx.font = 'bold 11px "Crimson Pro", serif';
       ctx.textAlign = 'left';
-      ctx.fillText(srcNames[src] || src, 8, y + LANE_HEIGHT / 2 + 4);
+      ctx.fillText(srcNames[src] || src, 8, y + LANE_HEIGHT / 2 + 4, PADDING_X - 16);
     });
 
     const hovered = st.hoveredEvent;
@@ -183,13 +175,13 @@ export default function SalibiyyatCanvasTimeline({
     ctx.fill();
     ctx.stroke();
 
-    const vStart = Math.max(0, ((visMinYear - MIN_YEAR) / (MAX_YEAR - MIN_YEAR)) * mmW);
-    const vEnd = Math.min(mmW, ((visMaxYear - MIN_YEAR) / (MAX_YEAR - MIN_YEAR)) * mmW);
+    const vStart = Math.max(0, ((visMinYear - minYear) / span) * mmW);
+    const vEnd = minYear === maxYear ? mmW : Math.min(mmW, ((visMaxYear - minYear) / span) * mmW);
     ctx.fillStyle = 'rgba(212,168,72,0.3)';
     ctx.beginPath();
     ctx.roundRect(mmX + vStart, mmY + 2, Math.max(8, vEnd - vStart), mmH - 4, 2);
     ctx.fill();
-  }, [dimensions, filteredEvents, activeSources, yearToX, xToYear, laneY, srcColors, srcNames]);
+  }, [dimensions, filteredEvents, activeSources, yearToX, xToYear, laneY, srcColors, srcNames, minYear, maxYear, span]);
 
   useEffect(() => {
     const loop = () => { draw(); rafRef.current = requestAnimationFrame(loop); };
@@ -205,10 +197,10 @@ export default function SalibiyyatCanvasTimeline({
     const yearAtMouse = xToYear(mouseX);
     const delta = e.deltaY > 0 ? 0.85 : 1.18;
     const newScale = Math.max(0.5, Math.min(20, st.scale * delta));
-    const contentWidth = dimensions.w - PADDING_X * 2;
+    const contentWidth = Math.max(1, dimensions.w - PADDING_X * 2);
     st.scale = newScale;
-    st.offsetX = mouseX - PADDING_X - ((yearAtMouse - MIN_YEAR) / (MAX_YEAR - MIN_YEAR)) * contentWidth * newScale;
-  }, [dimensions.w, xToYear]);
+    st.offsetX = mouseX - PADDING_X - (minYear === maxYear ? 0.5 : (yearAtMouse - minYear) / span) * contentWidth * newScale;
+  }, [dimensions.w, xToYear, minYear, maxYear, span]);
 
   const handleMouseDown = useCallback((e) => {
     const st = stateRef.current;
@@ -272,6 +264,8 @@ export default function SalibiyyatCanvasTimeline({
 
   useEffect(() => {
     function handleKey(e) {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.target?.isContentEditable ||
+          /^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(e.target?.tagName || '')) return;
       const st = stateRef.current;
       if (e.key === 'ArrowLeft') { st.offsetX += 60; e.preventDefault(); }
       else if (e.key === 'ArrowRight') { st.offsetX -= 60; e.preventDefault(); }

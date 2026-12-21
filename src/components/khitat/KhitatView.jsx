@@ -108,10 +108,8 @@ export default function KhitatView({ lang, t: tProp, initialSearch }) {
     // Date range (hijri)
     const [dMin, dMax] = dateRange;
     if (dMin > 0 || dMax < 900) {
-      arr = arr.filter(s => {
-        if (!s.ah) return true;
-        return s.ah >= dMin && s.ah <= dMax;
-      });
+      // Tarihsiz yapılar yalnız süzgeç kapalıyken listelenir.
+      arr = arr.filter(s => Number.isInteger(s.ah) && s.ah > 0 && s.ah >= dMin && s.ah <= dMax);
     }
 
     // Search

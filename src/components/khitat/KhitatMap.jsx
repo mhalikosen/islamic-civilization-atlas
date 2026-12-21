@@ -1,8 +1,7 @@
+import { addBasemap } from '../../config/basemap';
 import { useEffect, useRef, useMemo, useState } from 'react';
 import L from 'leaflet';
 
-const TILE_URL = 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
-const TILE_ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> &copy; <a href="https://carto.com/">CARTO</a>';
 
 const CENTER = [29.5, 31.5]; // Cairo-centered
 const ZOOM = 6;
@@ -46,7 +45,7 @@ export default function KhitatMap({ lang, tk, data, catMeta, selectedId, selecte
       zoomControl: false,
       attributionControl: true,
     });
-    L.tileLayer(TILE_URL, { attribution: TILE_ATTR, maxZoom: 18 }).addTo(map);
+    addBasemap(map);
     L.control.zoom({ position: 'topright' }).addTo(map);
     mapRef.current = map;
     return () => { map.remove(); mapRef.current = null; };

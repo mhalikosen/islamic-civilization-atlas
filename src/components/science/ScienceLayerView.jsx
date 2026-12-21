@@ -6,7 +6,7 @@
  *   • Route highlight state (highlightedRouteId)
  *   • Scholar↔Route cross-ref navigation
  *   • Renaissance Story mode (B6)
- *   • Updated i18n with 200 scholars, 24 routes
+ *   • Data-driven totals and linked discovery counts
  *
  * Props:  lang, t (from App.jsx — same as all views)
  */
@@ -20,7 +20,7 @@ import DiscoveryTimeline from './DiscoveryTimeline';
 import ScholarPopup from './ScholarPopup';
 import InstitutionPopup from './InstitutionPopup';
 import RoutePopup from './RoutePopup';
-import ScienceLayerAbout from './ScienceLayerAbout';
+import ScienceLayerAbout, { ReferenceSummary } from './ScienceLayerAbout';
 import RenaissanceStory from './RenaissanceStory';
 import '../../styles/science.css';
 
@@ -50,42 +50,39 @@ class ScienceErrorBoundary extends Component {
 const SCI_T = {
   tr: {
     title: 'İslam Bilim Atlası',
-    sub: '182 alim · 37 kurum · 129 keşif · 24 güzergâh',
+    total: 'Toplam', linked: 'âlime bağlı keşif', list: 'Liste', map: 'Harita',
     loading: 'Bilim Katmanı yükleniyor…',
-    scholars: 'alim', institutions: 'kurum', discoveries: 'keşif', routes: 'güzergâh',
+    scholars: 'âlim kaydı', institutions: 'kurum', discoveries: 'keşif', routes: 'güzergâh',
     timeline: 'Keşif Zaman Çizelgesi',
     toggleTimeline: 'Zaman Çizelgesi',
     toggleSidebar: 'Kenar Çubuğu',
     toggleAbout: 'Hakkında',
-    source: 'Kaynaklar: DİA (%100), el-A\'lâm (%88), EI-1 (Brill)',
     female: 'Kadın Alimler',
     male: 'Erkek Alimler',
     all: 'Tümü',
   },
   en: {
     title: 'Islamic Science Atlas',
-    sub: '182 scholars · 37 institutions · 129 discoveries · 24 routes',
+    total: 'Total', linked: 'discoveries linked to scholars', list: 'List', map: 'Map',
     loading: 'Loading Science Layer…',
-    scholars: 'scholars', institutions: 'institutions', discoveries: 'discoveries', routes: 'routes',
+    scholars: 'scholar records', institutions: 'institutions', discoveries: 'discoveries', routes: 'routes',
     timeline: 'Discovery Timeline',
     toggleTimeline: 'Timeline',
     toggleSidebar: 'Sidebar',
     toggleAbout: 'About',
-    source: 'Sources: DİA (100%), al-Aʿlām (88%), EI-1 (Brill)',
     female: 'Women Scholars',
     male: 'Male Scholars',
     all: 'All',
   },
   ar: {
     title: 'أطلس العلوم الإسلامية',
-    sub: '١٨٢ عالم · ٣٧ مؤسسة · ١٢٩ اكتشاف · ٢٤ مسار',
+    total: 'الإجمالي', linked: 'اكتشاف مرتبط بعالِم', list: 'قائمة', map: 'خريطة',
     loading: 'جاري التحميل…',
-    scholars: 'عالم', institutions: 'مؤسسة', discoveries: 'اكتشاف', routes: 'مسار',
+    scholars: 'سجل عالم', institutions: 'مؤسسة', discoveries: 'اكتشاف', routes: 'مسار',
     timeline: 'الخط الزمني للاكتشافات',
     toggleTimeline: 'الخط الزمني',
     toggleSidebar: 'الشريط الجانبي',
     toggleAbout: 'حول',
-    source: 'المصادر: موسوعة الإسلام التركية (١٠٠٪)، الأعلام (٨٨٪)، دائرة المعارف الإسلامية',
     female: 'العالمات',
     male: 'العلماء',
     all: 'الكل',
@@ -102,7 +99,7 @@ export const FIELD_COLORS = {
   education: '#c8a45e', physics: '#06b6d4', navigation: '#84cc16',
   architecture: '#f97316', music: '#ec4899', culture: '#ec4899',
   political_science: '#ec4899', bibliography: '#a855f7', printing: '#f97316',
-  linguistics: '#60a5fa',
+  linguistics: '#60a5fa', agriculture: '#65a30d', pharmacology: '#0d9488', anatomy: '#dc2626',
 };
 
 /* ═══ Field display names ═══ */
@@ -129,6 +126,11 @@ export const FIELD_NAMES = {
   bibliography:      { en: 'Bibliography',      tr: 'Bibliyografya',  ar: 'الببليوغرافيا' },
   printing:          { en: 'Printing',          tr: 'Matbaa',         ar: 'الطباعة' },
   linguistics:       { en: 'Linguistics',       tr: 'Dilbilim',       ar: 'اللسانيات' },
+  theology:          { en: 'Theology',          tr: 'Kelâm',           ar: 'علم الكلام' },
+  agriculture:       { en: 'Agriculture',       tr: 'Tarım',           ar: 'الزراعة' },
+  pharmacology:      { en: 'Pharmacology',      tr: 'Farmakoloji',     ar: 'علم الأدوية' },
+  education:         { en: 'Education',         tr: 'Eğitim',          ar: 'التربية' },
+  anatomy:           { en: 'Anatomy',           tr: 'Anatomi',         ar: 'التشريح' },
   music:             { en: 'Music',             tr: 'Müzik',          ar: 'الموسيقى' },
 };
 
@@ -141,7 +143,20 @@ export const PERIODS = [
   { id: 'ayyubids',  label: { en: 'Ayyubids',   tr: 'Eyyûbîler',   ar: 'الأيوبيون' },    range: '1171–1260',color: '#6366f1' },
   { id: 'mamluks',   label: { en: 'Mamluks',    tr: 'Memlükler',   ar: 'المماليك' },     range: '1250–1517',color: '#ec4899' },
   { id: 'ottomans',  label: { en: 'Ottomans',   tr: 'Osmanlılar',  ar: 'العثمانيون' },   range: '1299–1922',color: '#14b8a6' },
+  // source categories, not aliases. No ranges were supplied for these codes.
+  { id: 'post_classical', label: { en: 'Post-classical', tr: 'Klasik sonrası', ar: 'ما بعد العصر الكلاسيكي' }, color: '#8b5cf6' },
+  { id: 'ottoman', label: { en: 'Ottoman period', tr: 'Osmanlı dönemi', ar: 'العصر العثماني' }, color: '#0ea5e9' },
+  { id: 'golden_age', label: { en: 'Golden Age', tr: 'Altın Çağ', ar: 'العصر الذهبي' }, color: '#f97316' },
 ];
+
+export function PeriodLabel({ period, lang }) {
+  return (
+    <>
+      {period.label[lang] || period.label.en}
+      {period.range && <> <bdi dir="ltr">({period.range})</bdi></>}
+    </>
+  );
+}
 
 /* ═══ helpers ═══ */
 const collectPrimaryFields = (scholars) => {
@@ -151,6 +166,12 @@ const collectPrimaryFields = (scholars) => {
 };
 
 /* ═══ Inner view (after data loaded) ═══ */
+function periodsFromURL() {
+  const params = new URLSearchParams(window.location.hash.split('?')[1]);
+  const ids = (params.get('period') || '').split(',');
+  return new Set(PERIODS.filter(p => ids.includes(p.id)).map(p => p.id));
+}
+
 function ScienceViewInner({ lang, rawData }) {
   const tr = SCI_T[lang] || SCI_T.tr;
   const isRTL = lang === 'ar';
@@ -163,7 +184,21 @@ function ScienceViewInner({ lang, rawData }) {
 
   /* ── State ── */
   const [selectedFields, setSelectedFields]   = useState(new Set());
-  const [selectedPeriods, setSelectedPeriods] = useState(new Set());
+  const [selectedPeriods, setSelectedPeriods] = useState(periodsFromURL);
+  useEffect(() => {
+    const restore = () => setSelectedPeriods(periodsFromURL());
+    window.addEventListener('hashchange', restore);
+    return () => window.removeEventListener('hashchange', restore);
+  }, []);
+  useEffect(() => {
+    const [view, query] = window.location.hash.split('?');
+    if (view !== '#science') return;
+    const params = new URLSearchParams(query);
+    if (selectedPeriods.size) params.set('period', [...selectedPeriods].join(','));
+    else params.delete('period');
+    const hash = params.size ? view + '?' + params.toString() : view;
+    if (hash !== window.location.hash) window.history.replaceState(window.history.state, '', hash);
+  }, [selectedPeriods]);
   const [searchQuery, setSearchQuery]         = useState('');
   const [showMobile, setShowMobile]           = useState('map');
   const [timelineOpen, setTimelineOpen]       = useState(true);
@@ -216,8 +251,7 @@ function ScienceViewInner({ lang, rawData }) {
     const visibleIds = new Set(filteredScholars.map(s => s.id));
     return discoveries.filter(d => {
       if (selectedFields.size > 0 && !selectedFields.has(d.field)) return false;
-      if (visibleIds.size > 0 && !visibleIds.has(d.scholar_id)) return false;
-      return true;
+      return visibleIds.has(d.scholar_id);
     });
   }, [discoveries, filteredScholars, selectedFields]);
 
@@ -389,14 +423,17 @@ function ScienceViewInner({ lang, rawData }) {
       <div className="sci-header">
         <div className="sci-header-info">
           <h2 className="sci-title">{tr.title}</h2>
-          <span className="sci-subtitle">{tr.sub}</span>
+          <span className="sci-subtitle">
+            {tr.total} · {scholars.length} {tr.scholars} · {institutions.length} {tr.institutions}
+            {' · '}{discoveries.length} {tr.discoveries} · {knowledgeRoutes.length} {tr.routes}
+          </span>
         </div>
         <div className="sci-header-stats">
           <span className="sci-stat"><strong>{filteredScholars.length}</strong> {tr.scholars}</span>
           <span className="sci-stat-sep">·</span>
           <span className="sci-stat"><strong>{filteredInstitutions.length}</strong> {tr.institutions}</span>
           <span className="sci-stat-sep">·</span>
-          <span className="sci-stat"><strong>{filteredDiscoveries.length}</strong> {tr.discoveries}</span>
+          <span className="sci-stat"><strong>{filteredDiscoveries.length}</strong> {tr.linked}</span>
         </div>
         <div className="sci-header-actions">
           {/* Gender filter */}
@@ -427,8 +464,8 @@ function ScienceViewInner({ lang, rawData }) {
 
       {/* ── Mobile toggle ── */}
       <div className="sci-mobile-toggle">
-        <button className={showMobile === 'list' ? 'active' : ''} onClick={() => setShowMobile('list')}>☰ Liste</button>
-        <button className={showMobile === 'map' ? 'active' : ''} onClick={() => setShowMobile('map')}>🗺 Harita</button>
+        <button className={showMobile === 'list' ? 'active' : ''} onClick={() => setShowMobile('list')}>☰ {tr.list}</button>
+        <button className={showMobile === 'map' ? 'active' : ''} onClick={() => setShowMobile('map')}>🗺 {tr.map}</button>
       </div>
 
       {/* ── Body: sidebar + map ── */}
@@ -523,7 +560,7 @@ function ScienceViewInner({ lang, rawData }) {
         </div>
       )}
 
-      <div className="sci-source">{tr.source}</div>
+      <ReferenceSummary scholars={scholars} lang={lang} />
     </div>
   );
 }
@@ -533,7 +570,7 @@ export default function ScienceLayerView({ lang }) {
   const tr = SCI_T[lang] || SCI_T.tr;
   const { data: rawData, loading, error } = useAsyncData('/data/science_layer.json');
 
-  if (loading || !rawData) return <SkeletonLoader variant="list" rows={10} message={tr.loading} />;
+  if (loading || (!rawData && !error)) return <SkeletonLoader variant="list" rows={10} message={tr.loading} />;
   if (error) return (
     <div className="skeleton-loader" style={{ textAlign: 'center', padding: 40 }}>
       <p style={{ color: 'var(--danger)', fontSize: 13 }}>{String(error.message || error)}</p>

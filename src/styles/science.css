@@ -29,6 +29,7 @@
 /* ── Header ── */
 .sci-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
   padding: 10px 16px;
@@ -44,6 +45,7 @@
 
 .sci-header-stats {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
   margin-left: auto;
@@ -444,17 +446,16 @@
 .sci-clear-btn:hover { background: var(--hover); color: var(--cream); }
 
 /* ── Results ── */
+/* A short viewport still needs room to scroll to search results after the filters. */
 .sci-results-section {
-  flex: 1;
-  min-height: 0;
+  flex: 1 0 auto;
+  min-height: 12rem;
   display: flex;
   flex-direction: column;
   border-bottom: none;
 }
 .sci-results-scroll {
-  flex: 1;
-  overflow-y: auto;
-  overflow-x: hidden;
+  flex: 1 0 auto;
 }
 .sci-result-group { margin-bottom: 6px; }
 .sci-result-group-title {
@@ -651,9 +652,8 @@
 /* ── Source footer ── */
 .sci-source {
   padding: 4px 12px;
-  font-size: 9px;
+  font-size: 11px;
   color: var(--cream2);
-  opacity: 0.5;
   text-align: center;
   background: var(--bg2);
   border-top: 1px solid var(--border);
@@ -986,7 +986,9 @@
   .sci-map-area.mobile-visible { display: block; }
 
   .sci-header-stats { font-size: 10px; }
-  .sci-subtitle { display: none; }
+  .sci-subtitle { font-size: 10px; }
+  .sci-header-stats { order: 3; flex-basis: 100%; }
+  .sci-header-actions { margin-inline-start: auto; }
   .sci-timeline { max-height: 110px; }
 
   .sci-about-overview { grid-template-columns: repeat(2, 1fr); gap: 8px; padding: 12px; }
@@ -998,7 +1000,7 @@
 }
 
 @media (max-width: 480px) {
-  .sci-header { padding: 8px 10px; gap: 8px; }
+  .sci-header { padding: 6px 10px; gap: 4px; }
   .sci-popup-anchor { max-width: 95vw; }
   .sci-gender-filter { gap: 4px; display: none; }
 }

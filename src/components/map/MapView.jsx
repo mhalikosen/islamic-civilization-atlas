@@ -1,3 +1,4 @@
+import { addBasemap } from '../../config/basemap';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import L from 'leaflet';
 import { MAP_CONFIG, LAYER_KEYS } from '../../config/layers';
@@ -29,7 +30,7 @@ export default function MapView({ lang, t, sidebarOpen, mapRef, onPopupOpen, onT
   const lgRef = useRef({});
   const [year, setYear] = useState(750);
   const [playing, setPlaying] = useState(false);
-  const playRef = useRef(false);
+  const [yearDraft, setYearDraft] = useState(null);
   const [activeCount, setActiveCount] = useState(0);
   const [tourActive, setTourActive] = useState(false);
   const [heatmapVisible, setHeatmapVisible] = useState(false);
@@ -58,7 +59,7 @@ export default function MapView({ lang, t, sidebarOpen, mapRef, onPopupOpen, onT
         try { map.setView([lat, lon], zoom || 6); } catch (_) {}
       }
     }
-    if (yr) setYear(yr);
+    if (yr) { setPlaying(false); setYear(yr); }
   }, []);
 
   /* ── Init Leaflet ── */
@@ -71,18 +72,7 @@ export default function MapView({ lang, t, sidebarOpen, mapRef, onPopupOpen, onT
     });
     L.control.zoom({ position: 'topright' }).addTo(map);
 
-    /* ── Theme-aware tile layer (B3) ── */
-    const currentTheme = document.documentElement.getAttribute('data-theme') || 'dark';
-    const tileUrl = currentTheme === 'light' ? MAP_CONFIG.tileUrlLight : MAP_CONFIG.tileUrl;
-    const tileLayer = L.tileLayer(tileUrl, { maxZoom: 19, attribution: '&copy; CartoDB' }).addTo(map);
-
-    /* Listen for theme changes and swap tile layer */
-    const onThemeChange = (e) => {
-      const newTheme = e.detail?.theme || 'dark';
-      const newUrl = newTheme === 'light' ? MAP_CONFIG.tileUrlLight : MAP_CONFIG.tileUrl;
-      tileLayer.setUrl(newUrl);
-    };
-    window.addEventListener('themechange', onThemeChange);
+    addBasemap(map, 19);
 
     mapObj.current = map;
     if (mapRef) mapRef.current = map;
@@ -94,7 +84,7 @@ export default function MapView({ lang, t, sidebarOpen, mapRef, onPopupOpen, onT
       try { window.speechSynthesis?.cancel(); } catch {}
     });
 
-    return () => { map.remove(); mapObj.current = null; window.removeEventListener('themechange', onThemeChange); };
+    return () => { map.remove(); mapObj.current = null; };
   }, []);
 
   /* ── Listen for layer solo events from SearchBar category chips (H3) ── */
@@ -110,14 +100,19 @@ export default function MapView({ lang, t, sidebarOpen, mapRef, onPopupOpen, onT
 
   /* ── Play ── */
   useEffect(() => {
-    playRef.current = playing;
     if (!playing) return;
-    const iv = setInterval(() => {
-      if (!playRef.current) { clearInterval(iv); return; }
-      setYear(p => { if (p >= 1920) { setPlaying(false); return 1920; } return p + 2; });
-    }, 80);
-    return () => clearInterval(iv);
+    const timer = setInterval(() => setYear(y => Math.min(1924, y + 2)), 80);
+    return () => clearInterval(timer);
   }, [playing]);
+
+  useEffect(() => {
+    if (year === 1924) setPlaying(false);
+  }, [year]);
+
+  const changeYear = next => {
+    setPlaying(false);
+    setYear(next);
+  };
 
   /* ── Render layers ── */
   useEffect(() => {
@@ -137,6 +132,7 @@ export default function MapView({ lang, t, sidebarOpen, mapRef, onPopupOpen, onT
     if (type === 'year') {
       const yr = typeof id === 'number' ? id : parseInt(id, 10);
       if (!isNaN(yr) && yr >= 622 && yr <= 1924) {
+        setPlaying(false);
         setYear(yr);
         setYearExplorerOpen(true);
       }
@@ -220,53 +216,57 @@ export default function MapView({ lang, t, sidebarOpen, mapRef, onPopupOpen, onT
       <div className="map-area">
         <div ref={mapEl} className="map-canvas" />
 
-        {/* ── Heatmap toggle ── */}
-        <button
-          className="heatmap-toggle"
-          onClick={() => setHeatmapVisible(p => !p)}
-          style={{
-            position: 'absolute', top: 12, right: 60, zIndex: 1000,
-            background: heatmapVisible ? 'rgba(201,168,76,0.25)' : 'rgba(18,18,24,0.85)',
-            border: `1px solid ${heatmapVisible ? 'rgba(201,168,76,0.5)' : 'rgba(255,255,255,0.1)'}`,
-            color: heatmapVisible ? '#c9a84c' : '#a89b8c',
-            padding: '6px 10px', borderRadius: 8, cursor: 'pointer', fontSize: 12,
-            backdropFilter: 'blur(6px)', transition: 'all 0.2s',
-          }}
-        >
-          🔥 {lang === 'ar' ? 'خريطة الكثافة' : lang === 'en' ? 'Heatmap' : 'Yoğunluk'}
-        </button>
+        <div className="atlas-map-tools">
+          {/* Tour button */}
+          <button className="tour-trigger" onClick={() => setTourActive(true)}
+            aria-label={t.map.tourLabel}>
+            🗺 {t.map.tours}
+          </button>
+          {/* ── Heatmap toggle ── */}
+          <button
+            className="heatmap-toggle" aria-pressed={heatmapVisible}
+            onClick={() => setHeatmapVisible(p => !p)}
+            style={{
+              background: heatmapVisible ? 'rgba(201,168,76,0.25)' : 'rgba(18,18,24,0.85)',
+              border: `1px solid ${heatmapVisible ? 'rgba(201,168,76,0.5)' : 'rgba(255,255,255,0.1)'}`,
+              color: heatmapVisible ? '#c9a84c' : '#a89b8c',
+              padding: '6px 10px', borderRadius: 8, cursor: 'pointer', fontSize: 12,
+              backdropFilter: 'blur(6px)', transition: 'all 0.2s',
+            }}
+          >
+            🔥 {lang === 'ar' ? 'خريطة الكثافة' : lang === 'en' ? 'Heatmap' : 'Yoğunluk'}
+          </button>
 
-        {/* ── Year Explorer trigger ── */}
-        <button
-          className="year-explorer-trigger"
-          onClick={() => setYearExplorerOpen(true)}
-          style={{
-            position: 'absolute', top: 12, right: 170, zIndex: 1000,
-            background: 'rgba(18,18,24,0.85)',
-            border: '1px solid rgba(255,255,255,0.1)',
-            color: '#a89b8c', padding: '6px 10px', borderRadius: 8,
-            cursor: 'pointer', fontSize: 12,
-            backdropFilter: 'blur(6px)', transition: 'all 0.2s',
-          }}
-        >
-          📅 {lang === 'ar' ? 'ماذا حدث؟' : lang === 'en' ? 'This Year' : 'Bu Yıl'}
-        </button>
+          {/* ── Year Explorer trigger ── */}
+          <button
+            className="year-explorer-trigger"
+            onClick={() => { setPlaying(false); setYearExplorerOpen(true); }}
+            style={{
+              background: 'rgba(18,18,24,0.85)',
+              border: '1px solid rgba(255,255,255,0.1)',
+              color: '#a89b8c', padding: '6px 10px', borderRadius: 8,
+              cursor: 'pointer', fontSize: 12,
+              backdropFilter: 'blur(6px)', transition: 'all 0.2s',
+            }}
+          >
+            📅 {lang === 'ar' ? 'ماذا حدث؟' : lang === 'en' ? 'This Year' : 'Bu Yıl'}
+          </button>
 
-        {/* ── Scholar Migration toggle ── */}
-        <button
-          className="migration-toggle"
-          onClick={() => setMigrationVisible(p => !p)}
-          style={{
-            position: 'absolute', top: 12, right: 280, zIndex: 1000,
-            background: migrationVisible ? 'rgba(74,222,128,0.2)' : 'rgba(18,18,24,0.85)',
-            border: `1px solid ${migrationVisible ? 'rgba(74,222,128,0.4)' : 'rgba(255,255,255,0.1)'}`,
-            color: migrationVisible ? '#4ade80' : '#a89b8c',
-            padding: '6px 10px', borderRadius: 8, cursor: 'pointer', fontSize: 12,
-            backdropFilter: 'blur(6px)', transition: 'all 0.2s',
-          }}
-        >
-          🧭 {lang === 'ar' ? 'هجرة العلماء' : lang === 'en' ? 'Migration' : 'Göç'}
-        </button>
+          {/* ── Scholar Migration toggle ── */}
+          <button
+            className="migration-toggle" aria-pressed={migrationVisible}
+            onClick={() => setMigrationVisible(p => !p)}
+            style={{
+              background: migrationVisible ? 'rgba(74,222,128,0.2)' : 'rgba(18,18,24,0.85)',
+              border: `1px solid ${migrationVisible ? 'rgba(74,222,128,0.4)' : 'rgba(255,255,255,0.1)'}`,
+              color: migrationVisible ? '#4ade80' : '#a89b8c',
+              padding: '6px 10px', borderRadius: 8, cursor: 'pointer', fontSize: 12,
+              backdropFilter: 'blur(6px)', transition: 'all 0.2s',
+            }}
+          >
+            🧭 {lang === 'ar' ? 'هجرة العلماء' : lang === 'en' ? 'Migration' : 'Göç'}
+          </button>
+        </div>
 
         {/* ── Heatmap canvas layer ── */}
         {heatmapVisible && (
@@ -281,7 +281,7 @@ export default function MapView({ lang, t, sidebarOpen, mapRef, onPopupOpen, onT
         {/* ── Year Explorer modal ── */}
         {yearExplorerOpen && (
           <YearExplorer
-            lang={lang}
+            lang={lang} initialYear={year}
             onFlyTo={({ lat, lon, zoom }) => {
               setYearExplorerOpen(false);
               if (mapObj.current) mapObj.current.flyTo([lat, lon], zoom || 6, { duration: 1.2 });
@@ -290,11 +290,6 @@ export default function MapView({ lang, t, sidebarOpen, mapRef, onPopupOpen, onT
           />
         )}
 
-        {/* Tour button */}
-        <button className="tour-trigger" onClick={() => setTourActive(true)}
-          aria-label={t.map.tourLabel}>
-          🗺 {t.map.tours}
-        </button>
         {/* Tour overlay */}
         {tourActive && (
           <TourMode lang={lang} onNavigate={handleTourNavigate} onClose={() => setTourActive(false)} onTourComplete={onTourComplete} />
@@ -309,28 +304,41 @@ export default function MapView({ lang, t, sidebarOpen, mapRef, onPopupOpen, onT
         )}
         <div className="tbar">
           <div className="tbar-controls">
-            <button className="tbar-step" onClick={() => setYear(y => Math.max(622, y - 10))} aria-label={t.map.back10}>◀</button>
+            <button className="tbar-step" onClick={() => changeYear(y => Math.max(622, y - 10))} aria-label={t.map.back10}>◀</button>
             <input
               type="number"
               className="tbar-year-input"
               min={622} max={1924}
-              value={year}
-              onChange={e => { const v = +e.target.value; if (v >= 622 && v <= 1924) setYear(v); }}
+              value={yearDraft ?? year}
+              onChange={e => {
+                const value = e.target.valueAsNumber;
+                setPlaying(false);
+                setYearDraft(e.target.value);
+                if (Number.isInteger(value) && value >= 622 && value <= 1924) setYear(value);
+              }}
+              onBlur={() => setYearDraft(null)}
+              onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }}
               aria-label={t.map.enterYear}
             />
-            <button className="tbar-step" onClick={() => setYear(y => Math.min(1924, y + 10))} aria-label={t.map.fwd10}>▶</button>
+            <button className="tbar-step" onClick={() => changeYear(y => Math.min(1924, y + 10))} aria-label={t.map.fwd10}>▶</button>
+            <button className="tbar-play" aria-label={playing ? t.pause : t.play}
+              aria-pressed={playing} onClick={() => {
+                if (!playing && year === 1924) setYear(622);
+                setPlaying(p => !p);
+              }}>
+              {playing ? '⏸' : '▶'}
+            </button>
           </div>
           <div className="tbar-era">{eraName(year, lang)}</div>
           <input type="range" className="tbar-range" min={622} max={1924} value={year} step={1}
-            onChange={e => setYear(+e.target.value)}
+            onChange={e => changeYear(+e.target.value)}
             aria-label={t.map.slider}
             aria-valuemin={622} aria-valuemax={1924} aria-valuenow={year} />
           <div className="tbar-ticks">
-            {['622', '750', '900', '1055', '1258', '1453', '1600', '1800', '1924'].map(y => <span key={y}>{y}</span>)}
+            {[622, 750, 900, 1055, 1258, 1453, 1600, 1800, 1924].map(y => (
+              <span key={y} style={{ insetInlineStart: ((y - 622) / (1924 - 622)) * 100 + '%' }}>{y}</span>
+            ))}
           </div>
-          <button className="tbar-play" onClick={() => setPlaying(p => !p)}>
-            {playing ? '⏸' : '▶'}
-          </button>
         </div>
       </div>
     </div>

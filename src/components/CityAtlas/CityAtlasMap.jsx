@@ -1,3 +1,4 @@
+import { addBasemap } from '../../config/basemap';
 import { useEffect, useRef } from 'react';
 import L from 'leaflet';
 
@@ -25,14 +26,7 @@ export default function CityAtlasMap({ records, city, lang, getName, getCat, sel
       attributionControl: false,
     });
 
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-      maxZoom: 19,
-      subdomains: 'abcd',
-    }).addTo(map);
-
-    L.control.attribution({ position: 'bottomright', prefix: false })
-      .addAttribution('© <a href="https://carto.com">CartoDB</a> · © <a href="https://osm.org">OSM</a>')
-      .addTo(map);
+    addBasemap(map, 19);
 
     mapRef.current = map;
     markersRef.current = L.layerGroup().addTo(map);

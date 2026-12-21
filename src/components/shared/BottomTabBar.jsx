@@ -43,7 +43,7 @@ const ABOUT_LABEL = { tr: 'Hakkında', en: 'About', ar: 'حول' };
  *   onLang     — (lang) => void
  *   currentLang — string
  */
-export default function BottomTabBar({ tab, onSelect, lang, onQuiz, onAbout, onLang }) {
+export default function BottomTabBar({ tab, onSelect, lang, onQuiz, onAbout, onFeedback, onLang }) {
   const [moreOpen, setMoreOpen] = useState(false);
 
   const handleMore = useCallback(() => setMoreOpen(true), []);
@@ -94,6 +94,10 @@ export default function BottomTabBar({ tab, onSelect, lang, onQuiz, onAbout, onL
               <span className="btb-more-text">{t[lang]}</span>
             </button>
           ))}
+          <button className="btb-more-item" onClick={() => { setMoreOpen(false); onFeedback(); }}>
+            <span className="btb-more-icon" aria-hidden="true">💬</span>
+            <span className="btb-more-text">{{ tr: 'Görüş Bildir', en: 'Feedback', ar: 'إرسال ملاحظات' }[lang]}</span>
+          </button>
         </div>
         <div className="btb-more-footer">
           <button className="btb-more-action" onClick={() => { onQuiz?.(); setMoreOpen(false); }}>

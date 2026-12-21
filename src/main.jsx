@@ -1,4 +1,5 @@
 import React from 'react';
+import 'leaflet/dist/leaflet.css';
 import 'leaflet.markercluster/dist/MarkerCluster.css';
 import 'leaflet.markercluster/dist/MarkerCluster.Default.css';
 import ReactDOM from 'react-dom/client';
@@ -22,6 +23,7 @@ import './styles/ei1.css';
 import './styles/session22.css';
 import './styles/session23.css';
 import './styles/light-overrides.css';
+import './styles/atlas-layout.css';
 
 /* ═══ Global Error Boundary — catches mobile crashes ═══ */
 class GlobalErrorBoundary extends React.Component {

@@ -1,46 +1,12 @@
-/**
- * useAIChat — Custom Hook
- * =======================
- * Manages chat state, MiniSearch queries, and Groq API calls.
- * v2 — Session 29:
- *   A5: Chat history persistence (localStorage)
- *   A6: Fallback mode (MiniSearch-only when Groq quota exhausted)
- */
-
+// Offline DİA search and local history.
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { askGroq } from './groqClient';
 import { loadSearchEngine, search, isLoaded, transliterateArabic } from './searchEngine';
-import {
-  buildPrompt, isIrrelevant, buildIrrelevantResponse,
-  buildFallbackResponse, detectLang
-} from './promptBuilder';
-import { DAILY_LIMIT, AI_ENABLED, ENABLE_MAP_ACTIONS } from '../../config/ai';
+import { isIrrelevant, buildIrrelevantResponse, buildFallbackResponse } from './promptBuilder';
+import { AI_ENABLED } from '../../config/ai';
 
-const QUOTA_KEY = 'ia-ai-quota';
 const HISTORY_KEY = 'ia-ai-history';
 const HISTORY_MAX_CHATS = 5;
 const HISTORY_MAX_BYTES = 500 * 1024; // 500 KB
-
-function getToday() {
-  return new Date().toISOString().slice(0, 10);
-}
-
-function loadQuota() {
-  try {
-    const stored = JSON.parse(localStorage.getItem(QUOTA_KEY) || '{}');
-    if (stored.date === getToday()) return stored.remaining;
-  } catch { /* ignore */ }
-  return DAILY_LIMIT;
-}
-
-function saveQuota(remaining) {
-  try {
-    localStorage.setItem(QUOTA_KEY, JSON.stringify({
-      date: getToday(),
-      remaining,
-    }));
-  } catch { /* ignore */ }
-}
 
 // ─── Chat History Persistence (A5) ─────────────────────────────────
 
@@ -86,20 +52,14 @@ function createChatSession(messages) {
   };
 }
 
-export function useAIChat({ lang, onFlyTo, onHighlight, onFilter }) {
+export function useAIChat({ lang }) {
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(false);
   const [engineReady, setEngineReady] = useState(isLoaded());
   const [engineError, setEngineError] = useState(false);
-  const [remaining, setRemaining] = useState(loadQuota);
   const [chatHistory, setChatHistory] = useState(loadHistory);
   const [activeChatId, setActiveChatId] = useState(null);
   const engineRef = useRef(null);
-
-  // Save quota changes
-  useEffect(() => {
-    saveQuota(remaining);
-  }, [remaining]);
 
   // Save history when messages change (debounced on unmount or new chat)
   const saveCurrentChat = useCallback(() => {
@@ -156,7 +116,7 @@ export function useAIChat({ lang, onFlyTo, onHighlight, onFilter }) {
       time: Date.now(),
     }]);
 
-    // Client-side irrelevance filter (no API call, no quota)
+    // Client-side irrelevance filter
     if (isIrrelevant(trimmed)) {
       const response = buildIrrelevantResponse(lang);
       setMessages(prev => [...prev, {
@@ -178,121 +138,24 @@ export function useAIChat({ lang, onFlyTo, onHighlight, onFilter }) {
         const searchQuery = /[\u0600-\u06FF]/.test(trimmed)
           ? transliterateArabic(trimmed) + ' ' + trimmed
           : trimmed;
-        console.log('[AI] Search query:', searchQuery);
         results = search(engineRef.current, searchQuery, 8);
       }
 
-      // 2. Check quota — if exhausted, use fallback mode (A6)
-      if (remaining <= 0) {
-        const fallback = buildFallbackResponse(results, lang);
-        setMessages(prev => [...prev, {
-          role: 'assistant',
-          text: fallback.answer,
-          sources: fallback.sources,
-          relevant: fallback.relevant,
-          fallback: true,
-          time: Date.now(),
-        }]);
-        setLoading(false);
-        return;
-      }
-
-      // 3. Build prompt with context
-      const queryLang = detectLang(trimmed);
-      const prompt = buildPrompt(trimmed, results, queryLang);
-
-      // 4. Call Groq API
-      const parsed = await askGroq(prompt);
-
-      // 5. Execute map actions
-      if (ENABLE_MAP_ACTIONS && parsed.relevant && parsed.actions?.length) {
-        for (const action of parsed.actions) {
-          try {
-            if (action.type === 'flyTo' && onFlyTo) {
-              onFlyTo({ lat: action.lat, lon: action.lon, zoom: action.zoom });
-            }
-            if (action.type === 'highlight' && onHighlight) {
-              onHighlight(action.scholarIds);
-            }
-            if (action.type === 'filterByYear' && onFilter) {
-              onFilter(action);
-            }
-          } catch (e) {
-            console.warn('[AI] Action failed:', e);
-          }
-        }
-      }
-
-      // 6. Add assistant response
+      const result = buildFallbackResponse(results, lang);
       setMessages(prev => [...prev, {
         role: 'assistant',
-        text: parsed.answer || '',
-        sources: parsed.sources || [],
-        relevant: parsed.relevant !== false,
-        actions: parsed.actions || [],
+        text: result.answer,
+        sources: result.sources,
+        relevant: result.relevant,
+        fallback: true,
         time: Date.now(),
       }]);
-
-      setRemaining(r => Math.max(0, r - 1));
-
-    } catch (err) {
-      console.error('[AI] Error:', err);
-
-      // If rate limited, try fallback mode
-      if (err.message === 'RATE_LIMIT') {
-        let results = [];
-        if (engineRef.current) {
-          const searchQuery = /[\u0600-\u06FF]/.test(trimmed)
-            ? transliterateArabic(trimmed) + ' ' + trimmed
-            : trimmed;
-          results = search(engineRef.current, searchQuery, 8);
-        }
-        if (results.length > 0) {
-          const fallback = buildFallbackResponse(results, lang);
-          setMessages(prev => [...prev, {
-            role: 'assistant',
-            text: fallback.answer,
-            sources: fallback.sources,
-            relevant: true,
-            fallback: true,
-            time: Date.now(),
-          }]);
-          setLoading(false);
-          return;
-        }
-      }
-
-      const errorMessages = {
-        RATE_LIMIT: {
-          tr: '⚠️ API limit aşıldı. Biraz bekleyip tekrar deneyin.',
-          en: '⚠️ API rate limit hit. Wait a moment and retry.',
-          ar: '⚠️ تم تجاوز حد API. انتظر لحظة وأعد المحاولة.',
-        },
-        AUTH_ERROR: {
-          tr: '🔑 API anahtarı geçersiz. Lütfen yöneticiyle iletişime geçin.',
-          en: '🔑 Invalid API key. Please contact the administrator.',
-          ar: '🔑 مفتاح API غير صالح.',
-        },
-        default: {
-          tr: '❌ Bir hata oluştu. Tekrar deneyin.',
-          en: '❌ An error occurred. Please try again.',
-          ar: '❌ حدث خطأ. حاول مرة أخرى.',
-        },
-      };
-
-      const msgKey = errorMessages[err.message] ? err.message : 'default';
-      const errorText = (errorMessages[msgKey])[lang] || errorMessages[msgKey].tr;
-
-      setMessages(prev => [...prev, {
-        role: 'assistant',
-        text: errorText,
-        error: true,
-        time: Date.now(),
-      }]);
+    } catch {
+      setEngineError(true);
+    } finally {
+      setLoading(false);
     }
-
-    setLoading(false);
-  }, [lang, loading, remaining, onFlyTo, onHighlight, onFilter]);
+  }, [lang, loading]);
 
   // ─── New Chat (A5) ───────────────────────────────────────────
   const newChat = useCallback(() => {
@@ -322,7 +185,6 @@ export function useAIChat({ lang, onFlyTo, onHighlight, onFilter }) {
   return {
     messages,
     loading,
-    remaining,
     engineReady,
     engineError,
     chatHistory,

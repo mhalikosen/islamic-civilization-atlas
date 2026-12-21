@@ -1,3 +1,4 @@
+import { addBasemap } from '../../config/basemap';
 import { useEffect, useRef } from 'react';
 import L from 'leaflet';
 
@@ -23,9 +24,7 @@ export default function BattleMapView({ filteredBattles, selectedId, onSelectBat
       zoomControl: true,
       attributionControl: true,
     });
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-      attribution: '© CartoDB', maxZoom: 18,
-    }).addTo(map);
+    addBasemap(map);
     lgRef.current = L.layerGroup().addTo(map);
     mapRef.current = map;
 

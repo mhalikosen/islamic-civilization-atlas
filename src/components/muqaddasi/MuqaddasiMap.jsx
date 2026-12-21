@@ -1,9 +1,8 @@
+import { addBasemap } from '../../config/basemap';
 import { useEffect, useRef, useMemo, useState } from 'react';
 import L from 'leaflet';
 import { IQLIM_COLORS, CERT_OPACITY, CERT_RADIUS, DEFAULT_COLOR, IQLIM_LABELS } from './constants';
 
-const TILE_URL = 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
-const TILE_ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> &copy; <a href="https://carto.com/">CARTO</a>';
 const CENTER = [32, 48];
 const ZOOM = 4;
 
@@ -37,7 +36,7 @@ export default function MuqaddasiMap({
       center: CENTER, zoom: ZOOM, zoomControl: true,
       attributionControl: true, maxZoom: 14, minZoom: 3,
     });
-    L.tileLayer(TILE_URL, { attribution: TILE_ATTR }).addTo(map);
+    addBasemap(map);
     mapInstance.current = map;
     markersRef.current = L.layerGroup().addTo(map);
     routeLayerRef.current = L.layerGroup().addTo(map);

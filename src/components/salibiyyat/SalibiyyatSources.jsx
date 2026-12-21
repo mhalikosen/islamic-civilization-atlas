@@ -78,8 +78,8 @@ export default function SalibiyyatSources({
                 {/* Header */}
                 <div className="sal-source-card__header">
                   <div>
-                    <h3 className="sal-source-card__name">{s.full_tr}</h3>
-                    <p className="sal-source-card__sub">{s.full_en}</p>
+                    <h3 className="sal-source-card__name">{s.name_tr}</h3>
+                    <p className="sal-source-card__sub">{s.name_en}</p>
                   </div>
                   <div className="sal-source-card__ar-block">
                     <div className="sal-source-card__ar-name">{s.name_ar}</div>

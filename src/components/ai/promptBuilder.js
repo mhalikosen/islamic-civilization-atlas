@@ -1,7 +1,7 @@
 /**
  * Prompt Builder
  * ==============
- * Assembles system prompt + retrieved context for Groq API.
+ * Assembles system prompt + retrieved context.
  * v2 — Session 29: better prompts, context ranking, original work names
  */
 
@@ -168,7 +168,7 @@ export function buildIrrelevantResponse(lang = 'tr') {
   };
 }
 
-// ─── Fallback Response (when Groq quota exhausted) ─────────────────
+// ─── Local search response ─────────────────
 
 export function buildFallbackResponse(searchResults, lang = 'tr') {
   if (!searchResults.length) {

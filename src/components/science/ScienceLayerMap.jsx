@@ -1,3 +1,4 @@
+import { addBasemap } from '../../config/basemap';
 /**
  * ScienceLayerMap.jsx — islamicatlas.org Science Layer (v7.4.0.0 / O8)
  *
@@ -13,8 +14,6 @@ import L from 'leaflet';
 import { FIELD_COLORS } from './ScienceLayerView';
 
 /* ── Map config ── */
-const TILE_URL = 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
-const TILE_ATTR = '© <a href="https://www.openstreetmap.org/copyright">OSM</a> © <a href="https://carto.com/">CARTO</a>';
 const CENTER = [30, 45];
 const ZOOM = 4;
 
@@ -138,7 +137,7 @@ export default function ScienceLayerMap({
       center: CENTER, zoom: ZOOM,
       zoomControl: false, attributionControl: true,
     });
-    L.tileLayer(TILE_URL, { attribution: TILE_ATTR, maxZoom: 18, subdomains: 'abcd' }).addTo(map);
+    addBasemap(map);
     L.control.zoom({ position: 'topright' }).addTo(map);
 
     scholarsLayer.current = L.layerGroup().addTo(map);
@@ -375,7 +374,7 @@ export default function ScienceLayerMap({
     });
 
     if (bounds.isValid()) {
-      map.fitBounds(bounds, { padding: [40, 40], maxZoom: 6 });
+      map.fitBounds(bounds, { padding: [40, 40], maxZoom: 6, animate: false });
     }
   }, [scholars, institutions]);
 

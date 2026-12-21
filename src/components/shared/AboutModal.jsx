@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import T from '../../data/i18n';
 import '../../styles/about.css';
 
@@ -16,7 +17,7 @@ const STATS = [
   { icon: '🗺️', key: 'lestrange', count: '434' },
   { icon: '🏙️', key: 'cityatlas', count: '219' },
   { icon: '⚔️', key: 'salibiyyat', count: '790' },
-  { icon: '🔬', key: 'science', count: '186' },
+  { icon: '🔬', key: 'science', count: import.meta.env.ATLAS_SCIENCE_COUNT },
 ];
 
 const SOURCES = [
@@ -39,6 +40,18 @@ const TECH = ['React', 'Vite', 'Leaflet', 'D3.js', 'Three.js'];
 
 export default function AboutModal({ lang, onResetOnboarding, onResetLanding, externalOpen, onExternalClose }) {
   const [open, setOpen] = useState(false);
+  const dialog = useRef(null);
+  const trigger = useRef(null);
+
+  useEffect(() => {
+    if (open) dialog.current?.showModal();
+  }, [open]);
+
+  const close = () => {
+    setOpen(false);
+    const button = trigger.current?.getClientRects().length ? trigger.current : document.querySelector('.btb-more');
+    button?.focus();
+  };
   const t = T[lang];
 
   useEffect(() => {
@@ -69,18 +82,25 @@ export default function AboutModal({ lang, onResetOnboarding, onResetLanding, ex
 
   return (
     <>
-      <button className="about-btn" onClick={() => setOpen(true)}>
+      <button ref={trigger} className="about-btn" aria-haspopup="dialog" onClick={() => setOpen(true)}>
         ℹ {t.about.btn}
       </button>
-      {open && (
-        <div className="modal-overlay" onClick={() => setOpen(false)}>
-          <div className="about-modal-rich" onClick={e => e.stopPropagation()}>
-            <button className="about-close" onClick={() => setOpen(false)}>✕</button>
+      {open && createPortal(
+          <dialog ref={dialog} className="about-modal-rich" aria-labelledby="about-title"
+            onClose={close} onClick={e => {
+              if (e.target !== e.currentTarget) return;
+              const r = e.currentTarget.getBoundingClientRect();
+              if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) {
+                dialog.current.close();
+              }
+            }}>
+            <button className="about-close" onClick={() => dialog.current.close()}
+              aria-label={{ tr: 'Kapat', en: 'Close', ar: 'إغلاق' }[lang]}>✕</button>
 
             {/* Header */}
             <div className="about-header">
               <div className="about-logo">☪</div>
-              <h2 className="about-title">{t.about.title}</h2>
+              <h2 id="about-title" className="about-title">{t.about.title}</h2>
               <p className="about-subtitle">{t.about.desc1}</p>
             </div>
 
@@ -190,8 +210,7 @@ export default function AboutModal({ lang, onResetOnboarding, onResetLanding, ex
                 </button>
               )}
             </div>
-          </div>
-        </div>
+          </dialog>, document.body
       )}
     </>
   );

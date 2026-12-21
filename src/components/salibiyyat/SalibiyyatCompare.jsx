@@ -1,3 +1,4 @@
+import { addBasemap } from '../../config/basemap';
 import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import L from 'leaflet';
 
@@ -5,8 +6,6 @@ const eTitle = (e, lang) => lang === 'ar' ? (e.title_ar || e.title) : lang === '
 
 
 /* ═══ Tile ═══ */
-const TILE_URL = 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
-const TILE_ATTR = '&copy; OSM &copy; CARTO';
 
 export default function SalibiyyatCompare({
   lang, tr, clusters, sourceMap, enums, initialClusterId, onCrossRef,
@@ -74,7 +73,7 @@ export default function SalibiyyatCompare({
       dragging: false, scrollWheelZoom: false,
       doubleClickZoom: false, touchZoom: false,
     });
-    L.tileLayer(TILE_URL, { attribution: TILE_ATTR, maxZoom: 18 }).addTo(map);
+    addBasemap(map);
 
     /* Mark cluster location */
     L.circleMarker([lat, lon], {

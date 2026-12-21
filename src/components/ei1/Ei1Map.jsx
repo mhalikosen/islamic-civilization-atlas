@@ -1,3 +1,4 @@
+import { addBasemap } from '../../config/basemap';
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import L from 'leaflet';
 import { EI1_FIELD_COLORS } from './ei1Constants';
@@ -36,7 +37,6 @@ export default function Ei1Map({ lang, te, data, geoData, lookup, filtered, onSe
   const mapRef = useRef(null);
   const mapInstanceRef = useRef(null);
   const markersRef = useRef(null);
-  const tileRef = useRef(null);
   const [zoom, setZoom] = useState(4);
 
   /* ═══ Join geo + entry data ═══ */
@@ -71,10 +71,6 @@ export default function Ei1Map({ lang, te, data, geoData, lookup, filtered, onSe
   useEffect(() => {
     if (!mapRef.current || mapInstanceRef.current) return;
 
-    const theme = document.documentElement.getAttribute('data-theme') || 'dark';
-    const darkUrl = 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
-    const lightUrl = 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png';
-
     const map = L.map(mapRef.current, {
       center: [30, 40],
       zoom: 4,
@@ -84,20 +80,11 @@ export default function Ei1Map({ lang, te, data, geoData, lookup, filtered, onSe
       attributionControl: false,
     });
 
-    const tile = L.tileLayer(theme === 'light' ? lightUrl : darkUrl, { maxZoom: 19 }).addTo(map);
-    tileRef.current = tile;
+    addBasemap(map, 19);
     map.on('zoomend', () => setZoom(map.getZoom()));
     mapInstanceRef.current = map;
 
-    /* Theme-aware tiles */
-    const onThemeChange = (e) => {
-      const t = e.detail?.theme || 'dark';
-      tile.setUrl(t === 'light' ? lightUrl : darkUrl);
-    };
-    window.addEventListener('themechange', onThemeChange);
-
     return () => {
-      window.removeEventListener('themechange', onThemeChange);
       map.remove();
       mapInstanceRef.current = null;
     };

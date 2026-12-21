@@ -7,7 +7,7 @@
  */
 
 import { useMemo } from 'react';
-import { FIELD_COLORS, FIELD_NAMES, PERIODS } from './ScienceLayerView';
+import { FIELD_COLORS, FIELD_NAMES, PERIODS, PeriodLabel } from './ScienceLayerView';
 
 /* ── Route category labels ── */
 const ROUTE_CAT_NAMES = {
@@ -27,14 +27,15 @@ const AB_T = {
     title: 'İslam Bilim Atlası — Hakkında',
     back: '← Haritaya Dön',
     overview: 'Genel Bakış',
-    scholars: 'Alim', institutions: 'Kurum', discoveries: 'Keşif', routes: 'Güzergâh',
+    scholars: 'Âlim kaydı', institutions: 'Kurum', discoveries: 'Toplam keşif', routes: 'Güzergâh',
     byPeriod: 'Dönemlere Göre',
     byField: 'Alanlara Göre',
     byGender: 'Cinsiyete Göre',
-    female: 'Kadın', male: 'Erkek',
+    female: 'kadın kaydı', male: 'erkek kaydı',
     refCoverage: 'Referans Kapsamı',
+    refAll: 'Tüm âlim kayıtlarında kaynaklar',
     dia: 'DİA', alam: 'el-A\'lâm', ei1: 'EI-1',
-    topCities: 'En Çok Alim Yetiştiren Şehirler',
+    topCities: 'Doğum yerine göre âlim kaydı',
     routeStats: 'Güzergâh İstatistikleri',
     routeCategories: 'Kategori', waypoints: 'Durak Noktası',
     crossRef: 'Çapraz Referanslar',
@@ -48,20 +49,21 @@ const AB_T = {
     team: 'Hazırlayan',
     teamText: 'Dr. Ali Çetinkaya (Selçuk Üniversitesi), Dr. Hüseyin Gökalp (Selçuk Üniversitesi)',
     version: 'v7.4.0 · 31 Mart 2026',
-    womenNote: '11 kadın alim: Meryem el-İcliyye, Süteyde, Zeyneb bt. Ahmed, Âişe el-Bâûniyye, Dayfe Hâtun, Zübeyde bt. Ca\'fer, Şühde el-Kâtibe, Raziye Sultan ve diğerleri',
+    womenNote: (n, u, names) => `${n} kadın âlim kaydı, ${u} ayrı ad: ${names}`,
   },
   en: {
     title: 'Islamic Science Atlas — About',
     back: '← Back to Map',
     overview: 'Overview',
-    scholars: 'Scholars', institutions: 'Institutions', discoveries: 'Discoveries', routes: 'Routes',
+    scholars: 'Scholar records', institutions: 'Institutions', discoveries: 'Total discoveries', routes: 'Routes',
     byPeriod: 'By Period',
     byField: 'By Field',
     byGender: 'By Gender',
-    female: 'Women', male: 'Men',
+    female: 'women (records)', male: 'men (records)',
     refCoverage: 'Reference Coverage',
+    refAll: 'Sources across all scholar records',
     dia: 'DİA', alam: 'al-Aʿlām', ei1: 'EI-1',
-    topCities: 'Top Scholarly Cities',
+    topCities: 'Scholar records by birthplace',
     routeStats: 'Route Statistics',
     routeCategories: 'Category', waypoints: 'Waypoints',
     crossRef: 'Cross-References',
@@ -75,20 +77,21 @@ const AB_T = {
     team: 'Prepared by',
     teamText: 'Dr. Ali Çetinkaya (Selçuk University), Dr. Hüseyin Gökalp (Selçuk University)',
     version: 'v7.4.0 · March 31, 2026',
-    womenNote: '11 women scholars including Mariam al-Ijliyya, Sutayda, Zaynab bint Ahmad, Aisha al-Ba\'uniyya, Dhayfa Khatun, Zubayda bint Ja\'far, Shuhda al-Katiba, Razia Sultan, Zaynab bint al-Kamal, and others',
+    womenNote: (n, u, names) => `${n} women scholar records, ${u} distinct names: ${names}`,
   },
   ar: {
     title: 'أطلس العلوم الإسلامية — حول',
     back: '← العودة إلى الخريطة',
     overview: 'نظرة عامة',
-    scholars: 'عالم', institutions: 'مؤسسة', discoveries: 'اكتشاف', routes: 'مسار',
+    scholars: 'سجل عالم', institutions: 'مؤسسة', discoveries: 'إجمالي الاكتشافات', routes: 'مسار',
     byPeriod: 'حسب الفترة',
     byField: 'حسب المجال',
     byGender: 'حسب الجنس',
-    female: 'نساء', male: 'رجال',
+    female: 'سجلات نساء', male: 'سجلات رجال',
     refCoverage: 'تغطية المراجع',
-    dia: 'الموسوعة', alam: 'الأعلام', ei1: 'دائرة المعارف',
-    topCities: 'أبرز المدن العلمية',
+    refAll: 'المراجع في جميع سجلات العلماء',
+    dia: 'موسوعة الإسلام التركية', alam: 'الأعلام', ei1: 'دائرة المعارف الإسلامية',
+    topCities: 'سجلات العلماء حسب مكان الولادة',
     routeStats: 'إحصائيات المسارات',
     routeCategories: 'الفئة', waypoints: 'نقاط التوقف',
     crossRef: 'المراجع المتبادلة',
@@ -102,11 +105,21 @@ const AB_T = {
     team: 'إعداد',
     teamText: 'د. علي جتين قايا (جامعة سلجوق)، د. حسين كوكالب (جامعة سلجوق)',
     version: 'الإصدار ٧.٤.٠ · ٣١ مارس ٢٠٢٦',
-    womenNote: '١١ عالمة منهن مريم العجلية، ستيدة، زينب بنت أحمد، عائشة الباعونية، لبنة القرطبية، ضيفة خاتون، زبيدة بنت جعفر وغيرهن',
+    womenNote: (n, u, names) => `سجلات العالمات: ${n}، الأسماء المختلفة: ${u}: ${names}`,
   },
 };
 
 /* ── Simple bar component ── */
+export function womenNames(scholars, lang) {
+  const names = [];
+  for (const s of scholars || []) {
+    if (s?.gender !== 'female') continue;
+    const name = s.name?.[lang] || s.name?.en;
+    if (name && !names.includes(name)) names.push(name);
+  }
+  return names;
+}
+
 function StatBar({ label, value, max, color }) {
   const pct = max > 0 ? (value / max) * 100 : 0;
   return (
@@ -116,6 +129,33 @@ function StatBar({ label, value, max, color }) {
         <div className="sci-about-bar-fill" style={{ width: `${pct}%`, background: color }} />
       </div>
       <span className="sci-about-bar-value">{value}</span>
+    </div>
+  );
+}
+
+// Count citations on scholar records, independently of unverified v1 matches.
+function referenceCounts(scholars) {
+  let dia = 0, alam = 0, ei1 = 0;
+  for (const s of scholars) {
+    if (s.references?.dia) dia++;
+    if (s.references?.alam) alam++;
+    if (s.references?.ei1) ei1++;
+  }
+  return { dia, alam, ei1 };
+}
+
+export function ReferenceSummary({ scholars, lang }) {
+  const t = AB_T[lang] || AB_T.en;
+  const counts = useMemo(() => referenceCounts(scholars), [scholars]);
+  if (!scholars.length) return null;
+  return (
+    <div className="sci-source">
+      {t.refAll}{': '}
+      {['dia', 'alam', 'ei1'].map((key, i) => (
+        <span key={key}>
+          {i > 0 && ' · '}{t[key]} <bdi dir="ltr">{counts[key]}/{scholars.length}</bdi>
+        </span>
+      ))}
     </div>
   );
 }
@@ -150,16 +190,10 @@ export default function ScienceLayerAbout({ lang, rawData, onClose }) {
     return { female, male };
   }, [scholars]);
 
+  const women = useMemo(() => womenNames(scholars, lang), [scholars, lang]);
+
   /* ── Reference coverage ── */
-  const refStats = useMemo(() => {
-    let dia = 0, alam = 0, ei1 = 0;
-    scholars.forEach(s => {
-      if (s.references?.dia) dia++;
-      if (s.references?.alam) alam++;
-      if (s.references?.ei1) ei1++;
-    });
-    return { dia, alam, ei1 };
-  }, [scholars]);
+  const refStats = useMemo(() => referenceCounts(scholars), [scholars]);
 
   /* ── Top cities ── */
   const topCities = useMemo(() => {
@@ -243,7 +277,7 @@ export default function ScienceLayerAbout({ lang, rawData, onClose }) {
         <div className="sci-about-panel">
           <h3 className="sci-about-panel-title">{t.byPeriod}</h3>
           {periodStats.map(p => (
-            <StatBar key={p.id} label={`${p.label[lang] || p.label.en} (${p.range})`} value={p.count} max={maxPeriod} color={p.color} />
+            <StatBar key={p.id} label={<PeriodLabel period={p} lang={lang} />} value={p.count} max={maxPeriod} color={p.color} />
           ))}
         </div>
 
@@ -270,7 +304,7 @@ export default function ScienceLayerAbout({ lang, rawData, onClose }) {
               <span className="sci-about-gender-label">{t.female}</span>
             </div>
           </div>
-          <p className="sci-about-gender-note">{t.womenNote}</p>
+          <p className="sci-about-gender-note">{t.womenNote(genderStats.female, women.length, women.join(lang === 'ar' ? '، ' : ', '))}</p>
         </div>
 
         {/* B7: Route statistics */}
