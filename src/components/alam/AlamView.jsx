@@ -1,4 +1,5 @@
 import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
+import { useCardOpen } from '../../hooks/useAtlasAnalytics';
 import useAsyncData from '../../hooks/useAsyncData.jsx';
 import SkeletonLoader from '../shared/SkeletonLoader';
 import AlamSidebar from './AlamSidebar';
@@ -169,6 +170,10 @@ export default function AlamView({ lang, t: tProp, initialSearch }) {
     setShowMobile('card');
   }, [loadDetail]);
 
+  /* Selected bio object */
+  const selectedBio = selectedId != null ? ALAM_BY_ID[selectedId] : null;
+  useCardOpen(selectedBio?.id, 'biography');
+
   /* ═══ Loading / error guard ═══ */
   if (dataLoading || (!ALAM_LITE && !dataError)) return <SkeletonLoader variant="list" rows={10} message={ta.loading || 'al-Aʿlām verileri yükleniyor'} />;
   if (dataError) return (
@@ -177,9 +182,6 @@ export default function AlamView({ lang, t: tProp, initialSearch }) {
       <button onClick={() => window.location.reload()} style={{ marginTop: 12, padding: '8px 20px', background: '#1a6b5a', color: '#fff', border: 'none', borderRadius: 6, cursor: 'pointer' }}>Tekrar dene / Retry</button>
     </div>
   );
-
-  /* Selected bio object */
-  const selectedBio = selectedId != null ? ALAM_BY_ID[selectedId] : null;
 
   return (
     <div className="alam-view">

@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useCallback, lazy, Suspense } from 'react';
+import { useCardOpen } from '../../hooks/useAtlasAnalytics';
 import useAsyncData from '../../hooks/useAsyncData.jsx';
 import LazyLoader from '../shared/LazyLoader';
 import Ei1Sidebar from './Ei1Sidebar';
@@ -84,6 +85,7 @@ export default function Ei1View({ lang, t: tProp, initialSearch }) {
 
   const handleSelect = useCallback((id) => { setSelectedId(id); setShowMobile('card'); }, []);
   const selectedBio = selectedId != null ? EI1_BY_ID[selectedId] : null;
+  useCardOpen(selectedBio?.id, 'article');
 
   /* Loading / error guard — after all hooks */
   if (loading || !EI1_LITE) return <LazyLoader message={te.loading || 'Brill EI-1 verileri yükleniyor'} />;

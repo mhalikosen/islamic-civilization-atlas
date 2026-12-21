@@ -334,7 +334,7 @@ export default function SearchBar({ lang, onFlyTo, onSelectEntity }) {
     const item = filtered[Math.floor(Math.random() * filtered.length)];
     setQuery(''); setShowDropdown(false); setShowRecent(false);
     if (onFlyTo) onFlyTo({ lat: item.lat, lon: item.lon, zoom: item.zoom });
-    if (onSelectEntity) onSelectEntity(item);
+    if (onSelectEntity) onSelectEntity(item, true);
   }, [searchIndex, activeCategories, onFlyTo, onSelectEntity]);
 
   const handleFocus = useCallback(() => {

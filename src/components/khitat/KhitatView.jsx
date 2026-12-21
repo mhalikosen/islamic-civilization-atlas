@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useCardOpen } from '../../hooks/useAtlasAnalytics';
 import useAsyncData from '../../hooks/useAsyncData.jsx';
 import SkeletonLoader from '../shared/SkeletonLoader';
 import KhitatSidebar from './KhitatSidebar';
@@ -149,6 +150,9 @@ export default function KhitatView({ lang, t: tProp, initialSearch }) {
     setShowMobile('card');
   }, []);
 
+  const selectedStruct = selectedId ? structures.find(s => s.id === selectedId) : null;
+  useCardOpen(selectedStruct?.id, 'building');
+
   /* ═══ Guards ═══ */
   if (loading || !raw) return <SkeletonLoader variant="list" rows={10} message={tk.loading || 'el-Hıṭaṭ verileri yükleniyor…'} />;
   if (error) return (
@@ -157,8 +161,6 @@ export default function KhitatView({ lang, t: tProp, initialSearch }) {
       <button onClick={() => window.location.reload()} style={{ marginTop: 12, padding: '8px 20px', background: '#1a6b5a', color: '#fff', border: 'none', borderRadius: 6, cursor: 'pointer' }}>Tekrar dene / Retry</button>
     </div>
   );
-
-  const selectedStruct = selectedId ? structures.find(s => s.id === selectedId) : null;
 
   return (
     <div className="khitat-view">

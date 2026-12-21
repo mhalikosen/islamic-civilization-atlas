@@ -1,3 +1,4 @@
+import { measure } from '../../hooks/useAtlasAnalytics';
 import { addBasemap } from '../../config/basemap';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import L from 'leaflet';
@@ -26,6 +27,7 @@ const ENTITY_COLLECTION = {
 
 export default function MapView({ lang, t, sidebarOpen, mapRef, onPopupOpen, onTourComplete, onCloseSidebar, entityRoute, onEntityRouteConsumed }) {
   const mapEl = useRef(null);
+  const yearSlider = useRef(null);
   const mapObj = useRef(null);
   const lgRef = useRef({});
   const [year, setYear] = useState(750);
@@ -84,13 +86,17 @@ export default function MapView({ lang, t, sidebarOpen, mapRef, onPopupOpen, onT
       try { window.speechSynthesis?.cancel(); } catch {}
     });
 
-    return () => { map.remove(); mapObj.current = null; };
+    // The consent notice and the mobile panel can change the available height.
+    const resize = new ResizeObserver(() => map.invalidateSize({ debounceMoveend: true }));
+    resize.observe(mapEl.current);
+    return () => { resize.disconnect(); map.remove(); mapObj.current = null; };
   }, []);
 
   /* ── Listen for layer solo events from SearchBar category chips (H3) ── */
   useEffect(() => {
     const handler = (e) => {
       const { layer } = e.detail || {};
+      measure('atlas_layer_change', layer || 'all');
       if (layer) soloLayer(layer);
       else showAllLayers();
     };
@@ -109,7 +115,16 @@ export default function MapView({ lang, t, sidebarOpen, mapRef, onPopupOpen, onT
     if (year === 1924) setPlaying(false);
   }, [year]);
 
+  // Native change fires at the end of a drag. React onChange fires on every input.
+  useEffect(() => {
+    const slider = yearSlider.current;
+    const committed = () => measure('atlas_year_change', 'slider');
+    slider.addEventListener('change', committed);
+    return () => slider.removeEventListener('change', committed);
+  }, []);
+
   const changeYear = next => {
+    if (typeof next === 'function') measure('atlas_year_change', 'step');
     setPlaying(false);
     setYear(next);
   };
@@ -170,8 +185,12 @@ export default function MapView({ lang, t, sidebarOpen, mapRef, onPopupOpen, onT
   /* ── Shared FilterPanel props ── */
   const filterProps = {
     lang, t,
-    layers, toggleLayer, soloLayer, showAllLayers, isSolo,
-    filters, setFilter, resetFilters,
+    layers, isSolo, filters,
+    toggleLayer: key => { measure('atlas_layer_change', key); toggleLayer(key); },
+    soloLayer: key => { measure('atlas_layer_change', key); soloLayer(key); },
+    showAllLayers: () => { measure('atlas_layer_change', 'all'); showAllLayers(); },
+    setFilter: (key, value) => { measure('atlas_filter_change', key); setFilter(key, value); },
+    resetFilters: () => { measure('atlas_filter_change', 'reset'); resetFilters(); },
     uniques, activeCount, year: effectiveYear,
     yearRange, setMin, setMax, resetRange,
     rangeActive,
@@ -316,7 +335,10 @@ export default function MapView({ lang, t, sidebarOpen, mapRef, onPopupOpen, onT
                 setYearDraft(e.target.value);
                 if (Number.isInteger(value) && value >= 622 && value <= 1924) setYear(value);
               }}
-              onBlur={() => setYearDraft(null)}
+              onBlur={e => {
+                if (yearDraft && e.currentTarget.validity.valid) measure('atlas_year_change', 'entry');
+                setYearDraft(null);
+              }}
               onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }}
               aria-label={t.map.enterYear}
             />
@@ -324,13 +346,14 @@ export default function MapView({ lang, t, sidebarOpen, mapRef, onPopupOpen, onT
             <button className="tbar-play" aria-label={playing ? t.pause : t.play}
               aria-pressed={playing} onClick={() => {
                 if (!playing && year === 1924) setYear(622);
+                measure('atlas_timeline', playing ? 'pause' : 'play');
                 setPlaying(p => !p);
               }}>
               {playing ? '⏸' : '▶'}
             </button>
           </div>
           <div className="tbar-era">{eraName(year, lang)}</div>
-          <input type="range" className="tbar-range" min={622} max={1924} value={year} step={1}
+          <input ref={yearSlider} type="range" className="tbar-range" min={622} max={1924} value={year} step={1}
             onChange={e => changeYear(+e.target.value)}
             aria-label={t.map.slider}
             aria-valuemin={622} aria-valuemax={1924} aria-valuenow={year} />

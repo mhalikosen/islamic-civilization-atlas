@@ -1,3 +1,4 @@
+import AnalyticsChoice from './AnalyticsChoice';
 import { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import T from '../../data/i18n';
@@ -38,7 +39,7 @@ const SOURCES = [
 
 const TECH = ['React', 'Vite', 'Leaflet', 'D3.js', 'Three.js'];
 
-export default function AboutModal({ lang, onResetOnboarding, onResetLanding, externalOpen, onExternalClose }) {
+export default function AboutModal({ lang, analytics, onResetOnboarding, onResetLanding, externalOpen, onExternalClose }) {
   const [open, setOpen] = useState(false);
   const dialog = useRef(null);
   const trigger = useRef(null);
@@ -103,6 +104,8 @@ export default function AboutModal({ lang, onResetOnboarding, onResetLanding, ex
               <h2 id="about-title" className="about-title">{t.about.title}</h2>
               <p className="about-subtitle">{t.about.desc1}</p>
             </div>
+
+            {analytics && <AnalyticsChoice {...analytics} inline />}
 
             {/* Stats Grid */}
             <div className="about-section">

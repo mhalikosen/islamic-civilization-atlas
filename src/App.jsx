@@ -1,3 +1,5 @@
+import { useAtlasAnalytics, measure } from './hooks/useAtlasAnalytics';
+import AnalyticsChoice from './components/shared/AnalyticsChoice';
 import FeedbackModal from './components/shared/FeedbackModal';
 import './styles/feedback.css';
 import { useState, useRef, useCallback, useEffect, Suspense, lazy } from 'react';
@@ -203,6 +205,9 @@ export default function App() {
   const [aboutOpen, setAboutOpen] = useState(false);
   const mapRef = useRef(null);
   const t = T[lang];
+  const onLanding = showLanding && !entityRoute && tab !== 'admin';
+  const analytics = useAtlasAnalytics(onLanding ? 'landing' : tab, lang);
+  const notice = analytics && <AnalyticsChoice {...analytics} />;
 
   /* ═══ Mobile detection (≤768px) ═══ */
   const [isMobile, setIsMobile] = useState(() => typeof window !== 'undefined' && window.innerWidth <= 768);
@@ -268,8 +273,14 @@ export default function App() {
     }, tab !== 'map' ? 300 : 50);
   }, [tab]);
 
+  const handlePopupOpen = useCallback((type, id) => {
+    measure('atlas_card_open', type);
+    recordDiscovery(type, id);
+  }, [recordDiscovery]);
+
   /* Search select → flyTo + discovery */
-  const handleSearchSelect = useCallback((item) => {
+  const handleSearchSelect = useCallback((item, random = false) => {
+    measure(random ? 'atlas_random_select' : 'atlas_search_select', item?.type);
     if (item && item.type) recordDiscovery(item.type, item.obj?.id || item.name_tr);
   }, [recordDiscovery]);
 
@@ -329,6 +340,7 @@ export default function App() {
   }, []);
 
   const handleLandingEnter = useCallback(() => {
+    measure('atlas_explore', 'landing');
     setShowLanding(false);
   }, []);
 
@@ -349,7 +361,12 @@ export default function App() {
 
   /* Landing page */
   if (showLanding) {
-    return <LandingPage lang={lang} setLang={setLang} onEnter={handleLandingEnter} />;
+    return (
+      <>
+        <LandingPage lang={lang} setLang={setLang} onEnter={handleLandingEnter} />
+        {notice}
+      </>
+    );
   }
 
   return (
@@ -421,7 +438,7 @@ export default function App() {
           <button className="header-icon-btn" onClick={() => setQuizOpen(true)} title="Quiz">🎓</button>
           <GlossaryModal lang={lang} />
           <ProgressTracker lang={lang} progress={progress} onReset={resetProgress} />
-          <AboutModal lang={lang} onResetOnboarding={resetOnboarding} onResetLanding={resetLanding}
+          <AboutModal lang={lang} analytics={analytics} onResetOnboarding={resetOnboarding} onResetLanding={resetLanding}
             externalOpen={aboutOpen} onExternalClose={() => setAboutOpen(false)} />
           <ThemeToggle compact />
           <LangDropdown lang={lang} setLang={setLang} />
@@ -429,9 +446,10 @@ export default function App() {
         </div>
 
       </header>
+      {notice}
       <main id="main-content" ref={swipeRef} className={`main${sidebarOpen ? ' sidebar-visible' : ''}`} role="main">
         <Suspense fallback={<LazyLoader />}>
-        {tab === 'map' ? <MapView lang={lang} t={t} sidebarOpen={sidebarOpen} mapRef={mapRef} onPopupOpen={recordDiscovery} onTourComplete={handleTourComplete} onCloseSidebar={() => setSidebarOpen(false)} entityRoute={entityRoute} onEntityRouteConsumed={clearEntityRoute} /> :
+        {tab === 'map' ? <MapView lang={lang} t={t} sidebarOpen={sidebarOpen} mapRef={mapRef} onPopupOpen={handlePopupOpen} onTourComplete={handleTourComplete} onCloseSidebar={() => setSidebarOpen(false)} entityRoute={entityRoute} onEntityRouteConsumed={clearEntityRoute} /> :
          tab === 'dashboard' ? <Dashboard lang={lang} t={t} onTabChange={selectTab} /> :
          tab === 'timeline' ? <TimelineView lang={lang} t={t} /> :
          tab === 'scholars' ? <ScholarView lang={lang} t={t} /> :

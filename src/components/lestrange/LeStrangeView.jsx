@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useCallback, Component } from 'react';
+import { useCardOpen } from '../../hooks/useAtlasAnalytics';
 import useAsyncData from '../../hooks/useAsyncData.jsx';
 import SkeletonLoader from '../shared/SkeletonLoader';
 import LeStrangeSidebar from './LeStrangeSidebar';
@@ -273,6 +274,7 @@ function LeStrangeViewInner({ lang, initialSearch }) {
   }, []);
 
   const selectedRecord = selectedId ? recordMap[selectedId] : null;
+  useCardOpen(selectedRecord?.id, 'place');
 
   if (loading || !records) return <SkeletonLoader variant="list" rows={10} message={tr.loading} />;
   if (error) return (

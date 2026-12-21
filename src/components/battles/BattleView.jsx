@@ -1,4 +1,5 @@
 import { useState, useMemo, useCallback } from 'react';
+import { useCardOpen } from '../../hooks/useAtlasAnalytics';
 import DB from '../../data/db.json';
 import BATTLE_META from '../../data/battle_meta';
 import BattleMapView from './BattleMapView';
@@ -83,6 +84,7 @@ export default function BattleView({ lang, t }) {
   const selectedBattle = useMemo(() =>
     selectedId ? mergedBattles.find(b => b.id === selectedId) : null,
   [selectedId, mergedBattles]);
+  useCardOpen(selectedBattle?.id, 'battle');
 
   return (
     <div className="battle-view">

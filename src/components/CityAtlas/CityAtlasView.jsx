@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
+import { useCardOpen } from '../../hooks/useAtlasAnalytics';
 import CITY_ATLAS_REGISTRY from '../../data/cityAtlasRegistry';
 import CityAtlasMap from './CityAtlasMap';
 import CityAtlasSidebar from './CityAtlasSidebar';
@@ -20,6 +21,7 @@ export default function CityAtlasView({ lang: propLang, onClose, initialSearch }
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [selectedRecord, setSelectedRecord] = useState(null);
+  useCardOpen(selectedRecord, 'city');
   const [filters, setFilters] = useState({
     categories: [],
     periods: [],

@@ -12,6 +12,7 @@
  */
 
 import { useState, useMemo, useCallback, useEffect, Component } from 'react';
+import { useCardOpen } from '../../hooks/useAtlasAnalytics';
 import useAsyncData from '../../hooks/useAsyncData.jsx';
 import SkeletonLoader from '../shared/SkeletonLoader';
 import ScienceLayerMap from './ScienceLayerMap';
@@ -203,6 +204,7 @@ function ScienceViewInner({ lang, rawData }) {
   const [showMobile, setShowMobile]           = useState('map');
   const [timelineOpen, setTimelineOpen]       = useState(true);
   const [activePopup, setActivePopup]         = useState(null);     // { type, data }
+  useCardOpen(activePopup?.data, activePopup?.type);
   const [showRoutes, setShowRoutes]           = useState(true);
   const [highlightedId, setHighlightedId]     = useState(null);     // scholar/inst id
   const [highlightedRouteId, setHighlightedRouteId] = useState(null); // route id for map highlight

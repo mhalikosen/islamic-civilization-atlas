@@ -1,4 +1,5 @@
 import { useState, useMemo, useCallback, useEffect, lazy, Suspense } from 'react';
+import { useCardOpen } from '../../hooks/useAtlasAnalytics';
 import useAsyncData from '../../hooks/useAsyncData.jsx';
 import LazyLoader from '../shared/LazyLoader';
 import DiaSidebar from './DiaSidebar';
@@ -104,6 +105,7 @@ export default function DiaView({ lang, t: tProp, initialSearch }) {
   }, []);
 
   const selectedBio = selectedId ? DIA_BY_ID[selectedId] : null;
+  useCardOpen(selectedBio?.id, 'article');
 
   /* ═══ Loading / error guard — AFTER all hooks ═══ */
   if (dataLoading || !DIA_LITE) return <LazyLoader message={td.loading || 'DİA verileri yükleniyor'} />;

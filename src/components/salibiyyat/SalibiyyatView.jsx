@@ -1,4 +1,5 @@
 import { useState, useMemo, useCallback, useEffect, Component } from 'react';
+import { useCardOpen } from '../../hooks/useAtlasAnalytics';
 import useAsyncData from '../../hooks/useAsyncData.jsx';
 import SkeletonLoader from '../shared/SkeletonLoader';
 import SalibiyyatSidebar from './SalibiyyatSidebar';
@@ -361,6 +362,8 @@ function SalibiyyatViewInner({ lang, initialSearch, onNavigate }) {
 
   const selectedEvent = selectedId ? events.find(e => e.id === selectedId) : null;
   const selectedCastle = selectedCastleId ? castles.find(c => c.id === selectedCastleId) : null;
+  useCardOpen(selectedEvent?.id, 'event');
+  useCardOpen(selectedCastle?.id, 'castle');
 
   if (loading || !rawData) return <SkeletonLoader variant="list" rows={10} message={tr.loading} />;
   if (error) return (

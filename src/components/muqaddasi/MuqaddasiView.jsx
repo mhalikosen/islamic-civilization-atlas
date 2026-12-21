@@ -1,4 +1,5 @@
 import { useState, useMemo, useCallback, useEffect, Component } from 'react';
+import { useCardOpen } from '../../hooks/useAtlasAnalytics';
 import useAsyncData from '../../hooks/useAsyncData.jsx';
 import SkeletonLoader from '../shared/SkeletonLoader';
 import MuqaddasiSidebar from './MuqaddasiSidebar';
@@ -110,6 +111,9 @@ function MuqaddasiViewInner({ lang, initialSearch }) {
     if (window.innerWidth <= 900) setShowMobile('list');
   }, []);
 
+  const selectedPlace = selectedId ? placeMap[selectedId] : null;
+  useCardOpen(selectedPlace?.id, 'place');
+
   if (loading || !rawData) return <SkeletonLoader variant="list" rows={10} message={tr.loading} />;
   if (error) return (
     <div className="skeleton-loader" style={{ textAlign: 'center', padding: 40 }}>
@@ -189,7 +193,7 @@ function MuqaddasiViewInner({ lang, initialSearch }) {
 
         <div className={`muq-card-wrap${showMobile === 'card' ? ' mobile-show' : ''}`}>
           <MuqaddasiIdCard
-            place={selectedId ? placeMap[selectedId] : null}
+            place={selectedPlace}
             connectedRoutes={connectedRoutes}
             xrefs={selectedId && xrefData ? (xrefData[selectedId] || []) : []}
             onClose={handleClose}
