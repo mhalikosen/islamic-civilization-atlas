@@ -1,4 +1,5 @@
 import { useState, useMemo, useCallback } from 'react';
+import { useCardOpen } from '../../hooks/useAtlasAnalytics';
 import DB from '../../data/db.json';
 import SCHOLAR_META from '../../data/scholar_meta';
 import SCHOLAR_LINKS from '../../data/scholar_links';
@@ -89,6 +90,7 @@ export default function ScholarView({ lang, t: tProp }) {
     if (!selectedId) return null;
     return allScholars.find(s => s.id === selectedId) || null;
   }, [selectedId, allScholars]);
+  useCardOpen(sel?.id, 'scholar');
 
   // Teachers/Students of selected
   const teachers = useMemo(() => {

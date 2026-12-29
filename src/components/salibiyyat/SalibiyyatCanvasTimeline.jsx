@@ -1,4 +1,5 @@
-import { useRef, useEffect, useState, useCallback } from 'react';
+import { useRef, useEffect, useState, useCallback, useMemo, memo } from 'react';
+import { useCardOpen } from '../../hooks/useAtlasAnalytics';
 
 const LANE_HEIGHT = 50;
 const LANE_GAP = 8;
@@ -6,25 +7,92 @@ const HEADER_HEIGHT = 40;
 const PADDING_X = 60;
 const PADDING_Y = 20;
 const DOT_RADIUS = 4;
-const MIN_YEAR = 1096;
-const MAX_YEAR = 1466;
 
 const SOURCE_ORDER = ['IA', 'AS', 'MQ', 'US', 'IS', 'ID'];
+
+// Normalize field access
+const getYear = (e) => e.year !== undefined ? e.year : e.y;
+const getSrc = (e) => e.source_short || e.s;
+const getType = (e) => e.type || e.t;
+const getTitle = (e, lang) => e[`title_${lang}`] || e.title || e.n;
+const getLoc = (e) => e.location || e.l;
+const getCluster = (e) => e.cluster_id || e.c;
+
+const LABELS = {
+  tr: { point: 'Çizelgedeki nokta', pick: 'Bir noktaya dokunun veya listeden seçin', event: 'Bu noktadaki olaylar', count: n => n + ' olay' },
+  en: { point: 'Timeline point', pick: 'Tap a point or select one from the list', event: 'Events at this point', count: n => n + (n === 1 ? ' event' : ' events') },
+  ar: { point: 'نقطة على الخط الزمني', pick: 'اضغط على نقطة أو اختر من القائمة', event: 'الأحداث عند هذه النقطة', count: n => 'عدد الأحداث ' + n },
+};
+
+// Group only exact matches in the original drawing coordinates. Adjacent years
+// stay separate even when the canvas is very narrow or zoomed out.
+function groupPoints(events) {
+  const groups = new Map();
+  for (const event of events) {
+    const year = getYear(event);
+    const source = getSrc(event);
+    const seed = (getLoc(event) || '').charCodeAt(0) || 0;
+    const row = (year * 31 + seed) % 100;
+    const key = JSON.stringify([year, source, row]);
+    if (!groups.has(key)) groups.set(key, { key, year, source,
+      jitter: (row / 100 - 0.5) * (LANE_HEIGHT - 16), events: [] });
+    groups.get(key).events.push(event);
+  }
+  return [...groups.values()].sort((a, b) => a.year - b.year);
+}
+
+// Native selects keep each filtered record reachable without aiming at a dot.
+const PointPicker = memo(function PointPicker({
+  points, selection, setSelection, lang, srcNames, eventTypeLabels,
+}) {
+  const labels = LABELS[lang] || LABELS.tr;
+  const point = selection && points[selection.point];
+  const event = point?.events[selection.event];
+  useCardOpen(event?.id ?? event, 'event');
+  return (
+    <div className="sal-point-picker">
+      <label>{labels.point}
+        <select value={selection?.point ?? ''} onChange={e =>
+          setSelection(e.target.value === '' ? null : { point: +e.target.value, event: 0 })}>
+          <option value="">{labels.pick}</option>
+          {points.map((p, i) => <option key={p.key} value={i}>
+            {p.year} · {srcNames[p.source] || p.source} · {[...new Set(p.events.map(getLoc))].join(' / ')} · {labels.count(p.events.length)}
+          </option>)}
+        </select>
+      </label>
+      {point && <label>{labels.event}
+        <select value={selection.event} onChange={e =>
+          setSelection({ point: selection.point, event: +e.target.value })}>
+          {point.events.map((item, i) => <option key={item.id ?? i} value={i}>
+            {i + 1}/{point.events.length} · {getTitle(item, lang)}
+          </option>)}
+        </select>
+      </label>}
+      <div className="sal-point-detail" role="status" aria-atomic="true">
+        {event && <>
+          <strong>{getTitle(event, lang)}</strong>
+          <bdi>{point.year}</bdi> · {srcNames[point.source] || point.source} · <bdi>{getLoc(event)}</bdi>
+          {' · '}{eventTypeLabels[getType(event)] || getType(event)}
+          {event.id && <> · <bdi>{event.id}</bdi></>}
+        </>}
+      </div>
+    </div>
+  );
+});
 
 /**
  * SalibiyyatCanvasTimeline — Canvas bee-swarm timeline
  * Ported from standalone CanvasTimeline.jsx
  *
  * Props:
- *   events   — events array
- *   sources  — sources array
- *   filters  — { source: 'all'|shortCode, type: 'all'|typeCode }
+ *   events   — dated events matching the selected source and type
+ *   minYear, maxYear — bounds of these events
  *   srcColors — { shortCode: '#hex' }
  *   srcNames  — { shortCode: 'name' }
  *   eventTypeLabels — { typeCode: 'label' }
  */
 export default function SalibiyyatCanvasTimeline({
-  events = [], sources = [], filters = {},
+  lang = 'tr', events: filteredEvents, minYear, maxYear,
   srcColors = {}, srcNames = {}, eventTypeLabels = {}
 }) {
   const canvasRef = useRef(null);
@@ -32,31 +100,22 @@ export default function SalibiyyatCanvasTimeline({
   const stateRef = useRef({
     offsetX: 0, offsetY: 0, scale: 1,
     dragging: false, dragStartX: 0, dragStartY: 0, dragOffsetX: 0, dragOffsetY: 0,
-    hoveredEvent: null,
+    hoveredPoint: null, didDrag: false,
   });
   const [tooltip, setTooltip] = useState(null);
   const [dimensions, setDimensions] = useState({ w: 800, h: 400 });
   const rafRef = useRef(null);
 
-  // Normalize field access
-  const getYear = (e) => e.year !== undefined ? e.year : e.y;
-  const getSrc = (e) => e.source_short || e.s;
-  const getType = (e) => e.type || e.t;
-  const getTitle = (e) => e.title || e.n;
-  const getLoc = (e) => e.location || e.l;
-  const getCluster = (e) => e.cluster_id || e.c;
+  const [selection, setSelection] = useState(null);
+  const pickerRef = useRef(null);
+  const points = useMemo(() => groupPoints(filteredEvents), [filteredEvents]);
+  const labels = LABELS[lang] || LABELS.tr;
+  const selected = selection && points[selection.point];
 
-  const filteredEvents = events.filter(e => {
-    if (getYear(e) === null || getYear(e) === undefined) return false;
-    if (filters.source !== 'all' && getSrc(e) !== filters.source) return false;
-    if (filters.type !== 'all' && getType(e) !== filters.type) return false;
-    return true;
-  });
-
-  const activeSources = SOURCE_ORDER.filter(s => {
-    if (filters.source !== 'all') return s === filters.source;
-    return filteredEvents.some(e => getSrc(e) === s);
-  });
+  const span = Math.max(1, maxYear - minYear);
+  const activeSources = useMemo(() => [...new Set(filteredEvents.map(getSrc))].sort((a, b) =>
+    SOURCE_ORDER.indexOf(a) - SOURCE_ORDER.indexOf(b)
+  ), [filteredEvents]);
 
   const totalHeight = HEADER_HEIGHT + PADDING_Y + activeSources.length * (LANE_HEIGHT + LANE_GAP);
 
@@ -73,15 +132,16 @@ export default function SalibiyyatCanvasTimeline({
 
   const yearToX = useCallback((year) => {
     const st = stateRef.current;
-    const contentWidth = dimensions.w - PADDING_X * 2;
-    return PADDING_X + ((year - MIN_YEAR) / (MAX_YEAR - MIN_YEAR)) * contentWidth * st.scale + st.offsetX;
-  }, [dimensions.w]);
+    const contentWidth = Math.max(1, dimensions.w - PADDING_X * 2);
+    return PADDING_X + (minYear === maxYear ? 0.5 : (year - minYear) / span) * contentWidth * st.scale + st.offsetX;
+  }, [dimensions.w, minYear, maxYear, span]);
 
   const xToYear = useCallback((x) => {
     const st = stateRef.current;
-    const contentWidth = dimensions.w - PADDING_X * 2;
-    return Math.round(MIN_YEAR + ((x - PADDING_X - st.offsetX) / (contentWidth * st.scale)) * (MAX_YEAR - MIN_YEAR));
-  }, [dimensions.w]);
+    const contentWidth = Math.max(1, dimensions.w - PADDING_X * 2);
+    if (minYear === maxYear) return minYear;
+    return Math.round(minYear + ((x - PADDING_X - st.offsetX) / (contentWidth * st.scale)) * span);
+  }, [dimensions.w, minYear, maxYear, span]);
 
   const laneY = useCallback((srcShort) => {
     const idx = activeSources.indexOf(srcShort);
@@ -122,7 +182,8 @@ export default function SalibiyyatCanvasTimeline({
     ctx.fillStyle = 'rgba(138,126,108,0.7)';
     ctx.textAlign = 'center';
 
-    for (let y = Math.ceil(MIN_YEAR / gridStep) * gridStep; y <= MAX_YEAR; y += gridStep) {
+    const gridStart = minYear === maxYear ? minYear : Math.ceil(minYear / gridStep) * gridStep;
+    for (let y = gridStart; y <= maxYear; y += gridStep) {
       const x = yearToX(y);
       if (x < 20 || x > w - 20) continue;
       ctx.beginPath();
@@ -142,36 +203,29 @@ export default function SalibiyyatCanvasTimeline({
       ctx.fillStyle = srcColors[src] || '#888';
       ctx.font = 'bold 11px "Crimson Pro", serif';
       ctx.textAlign = 'left';
-      ctx.fillText(srcNames[src] || src, 8, y + LANE_HEIGHT / 2 + 4);
+      ctx.fillText(srcNames[src] || src, 8, y + LANE_HEIGHT / 2 + 4, PADDING_X - 16);
     });
 
-    const hovered = st.hoveredEvent;
-    filteredEvents.forEach(ev => {
-      const x = yearToX(getYear(ev));
-      if (x < -10 || x > w + 10) return;
-      const y = laneY(getSrc(ev));
-      if (y < 0) return;
-
-      const loc = getLoc(ev) || '';
-      const hash = (getYear(ev) * 31 + loc.charCodeAt(0)) % 100;
-      const jitterY = ((hash / 100) - 0.5) * (LANE_HEIGHT - 16);
-
-      const isHovered = hovered && getTitle(hovered) === getTitle(ev) && getYear(hovered) === getYear(ev) && getSrc(hovered) === getSrc(ev);
-      const color = srcColors[getSrc(ev)] || '#888';
-
+    const highlight = st.hoveredPoint || selected;
+    for (const point of points) {
+      const x = yearToX(point.year);
+      if (x < -10 || x > w + 10) continue;
+      const y = laneY(point.source) + point.jitter;
+      const active = point === highlight;
+      const cluster = point.events.some(getCluster);
+      const multiple = point.events.length > 1;
       ctx.beginPath();
-      ctx.arc(x, y + jitterY, isHovered ? DOT_RADIUS * 2 : (getCluster(ev) ? DOT_RADIUS + 1 : DOT_RADIUS), 0, Math.PI * 2);
-      ctx.fillStyle = isHovered ? '#d4a848' : color;
-      ctx.globalAlpha = isHovered ? 1 : (getCluster(ev) ? 0.9 : 0.6);
+      ctx.arc(x, y, active ? DOT_RADIUS * 2 : DOT_RADIUS + Number(cluster || multiple), 0, Math.PI * 2);
+      ctx.fillStyle = active ? '#d4a848' : srcColors[point.source] || '#888';
+      ctx.globalAlpha = active || multiple ? 1 : (cluster ? 0.9 : 0.6);
       ctx.fill();
-
-      if (getCluster(ev)) {
-        ctx.strokeStyle = '#d4a848';
+      ctx.globalAlpha = 1;
+      if (cluster || multiple) {
+        ctx.strokeStyle = cluster ? '#d4a848' : '#fff';
         ctx.lineWidth = 1;
         ctx.stroke();
       }
-      ctx.globalAlpha = 1;
-    });
+    }
 
     // Mini-map
     const mmW = 120, mmH = 20, mmX = w - mmW - 10, mmY = 8;
@@ -183,13 +237,13 @@ export default function SalibiyyatCanvasTimeline({
     ctx.fill();
     ctx.stroke();
 
-    const vStart = Math.max(0, ((visMinYear - MIN_YEAR) / (MAX_YEAR - MIN_YEAR)) * mmW);
-    const vEnd = Math.min(mmW, ((visMaxYear - MIN_YEAR) / (MAX_YEAR - MIN_YEAR)) * mmW);
+    const vStart = Math.max(0, ((visMinYear - minYear) / span) * mmW);
+    const vEnd = minYear === maxYear ? mmW : Math.min(mmW, ((visMaxYear - minYear) / span) * mmW);
     ctx.fillStyle = 'rgba(212,168,72,0.3)';
     ctx.beginPath();
     ctx.roundRect(mmX + vStart, mmY + 2, Math.max(8, vEnd - vStart), mmH - 4, 2);
     ctx.fill();
-  }, [dimensions, filteredEvents, activeSources, yearToX, xToYear, laneY, srcColors, srcNames]);
+  }, [dimensions, points, selected, activeSources, yearToX, xToYear, laneY, srcColors, srcNames, minYear, maxYear, span]);
 
   useEffect(() => {
     const loop = () => { draw(); rafRef.current = requestAnimationFrame(loop); };
@@ -205,58 +259,61 @@ export default function SalibiyyatCanvasTimeline({
     const yearAtMouse = xToYear(mouseX);
     const delta = e.deltaY > 0 ? 0.85 : 1.18;
     const newScale = Math.max(0.5, Math.min(20, st.scale * delta));
-    const contentWidth = dimensions.w - PADDING_X * 2;
+    const contentWidth = Math.max(1, dimensions.w - PADDING_X * 2);
     st.scale = newScale;
-    st.offsetX = mouseX - PADDING_X - ((yearAtMouse - MIN_YEAR) / (MAX_YEAR - MIN_YEAR)) * contentWidth * newScale;
-  }, [dimensions.w, xToYear]);
+    st.offsetX = mouseX - PADDING_X - (minYear === maxYear ? 0.5 : (yearAtMouse - minYear) / span) * contentWidth * newScale;
+  }, [dimensions.w, xToYear, minYear, maxYear, span]);
 
   const handleMouseDown = useCallback((e) => {
     const st = stateRef.current;
     st.dragging = true;
+    st.didDrag = false;
     st.dragStartX = e.clientX;
     st.dragOffsetX = st.offsetX;
     canvasRef.current.style.cursor = 'grabbing';
   }, []);
 
-  const handleMouseMove = useCallback((e) => {
+  const nearestPoint = (x, y, radius) => {
+    let best = null;
+    let distance = radius;
+    for (const point of points) {
+      const dx = yearToX(point.year) - x;
+      const dy = laneY(point.source) + point.jitter - y;
+      const d = Math.hypot(dx, dy);
+      if (d < distance) { best = point; distance = d; }
+    }
+    return best;
+  };
+
+  const handleMouseMove = e => {
     const st = stateRef.current;
     const canvas = canvasRef.current;
-    const rect = canvas.getBoundingClientRect();
-    const mouseX = e.clientX - rect.left;
-    const mouseY = e.clientY - rect.top;
-
     if (st.dragging) {
-      st.offsetX = st.dragOffsetX + (e.clientX - st.dragStartX);
+      const dx = e.clientX - st.dragStartX;
+      if (Math.abs(dx) > 4) st.didDrag = true;
+      if (st.didDrag) st.offsetX = st.dragOffsetX + dx;
+      st.hoveredPoint = null;
       setTooltip(null);
       return;
     }
+    const rect = canvas.getBoundingClientRect();
+    const x = e.clientX - rect.left, y = e.clientY - rect.top;
+    const point = nearestPoint(x, y, 9);
+    st.hoveredPoint = point;
+    canvas.style.cursor = point ? 'pointer' : 'grab';
+    setTooltip(point ? { x, y, point } : null);
+  };
 
-    let found = null;
-    for (const ev of filteredEvents) {
-      const x = yearToX(getYear(ev));
-      if (Math.abs(x - mouseX) > 8) continue;
-      const y = laneY(getSrc(ev));
-      if (y < 0) continue;
-      const loc = getLoc(ev) || '';
-      const hash = (getYear(ev) * 31 + loc.charCodeAt(0)) % 100;
-      const jitterY = ((hash / 100) - 0.5) * (LANE_HEIGHT - 16);
-      if (Math.abs((y + jitterY) - mouseY) < 8) { found = ev; break; }
-    }
-
-    st.hoveredEvent = found;
-    canvas.style.cursor = found ? 'pointer' : 'grab';
-
-    if (found) {
-      setTooltip({
-        x: mouseX, y: mouseY,
-        title: getTitle(found), year: getYear(found), source: srcNames[getSrc(found)],
-        location: getLoc(found), type: eventTypeLabels[getType(found)] || getType(found),
-        color: srcColors[getSrc(found)],
-      });
-    } else {
-      setTooltip(null);
-    }
-  }, [filteredEvents, yearToX, laneY, srcColors, srcNames, eventTypeLabels]);
+  const selectPoint = e => {
+    if (stateRef.current.didDrag) return;
+    const rect = canvasRef.current.getBoundingClientRect();
+    const point = nearestPoint(e.clientX - rect.left, e.clientY - rect.top,
+      e.nativeEvent.pointerType === 'touch' ? 20 : 9);
+    if (!point) return;
+    setTooltip(null);
+    setSelection({ point: points.indexOf(point), event: 0 });
+    requestAnimationFrame(() => pickerRef.current?.scrollIntoView({ block: 'nearest' }));
+  };
 
   const handleMouseUp = useCallback(() => {
     stateRef.current.dragging = false;
@@ -272,6 +329,8 @@ export default function SalibiyyatCanvasTimeline({
 
   useEffect(() => {
     function handleKey(e) {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.target?.isContentEditable ||
+          /^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(e.target?.tagName || '')) return;
       const st = stateRef.current;
       if (e.key === 'ArrowLeft') { st.offsetX += 60; e.preventDefault(); }
       else if (e.key === 'ArrowRight') { st.offsetX -= 60; e.preventDefault(); }
@@ -299,24 +358,32 @@ export default function SalibiyyatCanvasTimeline({
       <canvas
         ref={canvasRef}
         style={{ cursor: 'grab' }}
+        onClick={selectPoint}
         onMouseDown={handleMouseDown}
         onMouseMove={handleMouseMove}
         onMouseUp={handleMouseUp}
-        onMouseLeave={() => { stateRef.current.dragging = false; setTooltip(null); }}
+        onMouseLeave={() => { stateRef.current.dragging = false; stateRef.current.hoveredPoint = null; setTooltip(null); }}
       />
       {tooltip && (
         <div
           className="sal-canvas-tooltip"
           style={{ left: Math.min(tooltip.x + 14, (containerRef.current?.clientWidth || 800) - 240), top: Math.max(tooltip.y - 60, 8) }}
         >
-          <div className="sal-canvas-tooltip__title">{tooltip.title}</div>
+          <div className="sal-canvas-tooltip__title">{tooltip.point.events.length > 1
+            ? labels.count(tooltip.point.events.length) : getTitle(tooltip.point.events[0], lang)}</div>
           <div className="sal-canvas-tooltip__source">
-            <div className="sal-canvas-tooltip__dot" style={{ background: tooltip.color }} />
-            <span>{tooltip.source}</span>
+            <div className="sal-canvas-tooltip__dot" style={{ background: srcColors[tooltip.point.source] }} />
+            <span>{srcNames[tooltip.point.source] || tooltip.point.source}</span>
           </div>
-          <div className="sal-canvas-tooltip__meta">{tooltip.year} · {tooltip.location} · {tooltip.type}</div>
+          <div className="sal-canvas-tooltip__meta">{tooltip.point.year}
+            {tooltip.point.events.length === 1 && <> · {getLoc(tooltip.point.events[0])} · {eventTypeLabels[getType(tooltip.point.events[0])] || getType(tooltip.point.events[0])}</>}
+          </div>
         </div>
       )}
+      <div ref={pickerRef}>
+        <PointPicker points={points} selection={selection} setSelection={setSelection}
+          lang={lang} srcNames={srcNames} eventTypeLabels={eventTypeLabels} />
+      </div>
     </div>
   );
 }

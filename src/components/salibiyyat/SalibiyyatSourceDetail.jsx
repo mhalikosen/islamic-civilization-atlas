@@ -61,8 +61,8 @@ export default function SalibiyyatSourceDetail({
       <div className="sal-subtab-header sal-fade-in" style={{ marginTop: 8 }}>
         <div className="sal-source-detail-header">
           <div>
-            <h2 className="sal-subtab-title">{source.full_tr}</h2>
-            <p className="sal-subtab-desc" style={{ marginTop: 4 }}>{source.full_en}</p>
+            <h2 className="sal-subtab-title">{source.name_tr}</h2>
+            <p className="sal-subtab-desc" style={{ marginTop: 4 }}>{source.name_en}</p>
             <p className="sal-source-detail-work">{source.work_tr} · {source.work_en}</p>
           </div>
           <div className="sal-source-detail-ar">
@@ -101,7 +101,7 @@ export default function SalibiyyatSourceDetail({
       <div className="sal-fade-in">
         <h3 className="sal-section-title">{sd.network_title || 'Olay Ağı'}</h3>
         <div style={{ marginBottom: 32 }}>
-          <SalibiyyatEventNetwork events={srcEvents} sourceColor={source.color} sourceName={source.full_tr} tr={tr} />
+          <SalibiyyatEventNetwork events={srcEvents} sourceColor={source.color} sourceName={source.name_tr} tr={tr} />
           <p className="sal-timeline-hint">Sürükle, yakınlaştır/uzaklaştır. Büyük düğümler konumları, küçükler olayları temsil eder.</p>
         </div>
       </div>

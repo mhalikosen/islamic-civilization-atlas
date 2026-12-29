@@ -1,4 +1,5 @@
 import { useState, useMemo, useCallback, useEffect, Component } from 'react';
+import { useCardOpen } from '../../hooks/useAtlasAnalytics';
 import useAsyncData from '../../hooks/useAsyncData.jsx';
 import SkeletonLoader from '../shared/SkeletonLoader';
 import YaqutSidebar from './YaqutSidebar';
@@ -161,6 +162,7 @@ function YaqutViewInner({ lang, t, initialSearch }) {
   }, [loadDetail]);
 
   const selectedEntry = selectedId ? YAQUT_BY_ID[selectedId] : null;
+  useCardOpen(selectedEntry?.id, 'place');
 
   if (dataLoading || !YAQUT_LITE) return <SkeletonLoader variant="list" rows={10} message={ty.loading || "Muʿcem el-Büldân verileri yükleniyor"} />;
   if (dataError) return (

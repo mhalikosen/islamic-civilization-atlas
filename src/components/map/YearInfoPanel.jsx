@@ -85,7 +85,10 @@ export default function YearInfoPanel({ year, lang, onFlyTo }) {
       <button
         className="yip-toggle"
         onClick={() => setCollapsed(p => !p)}
-        aria-label={collapsed ? 'Expand info' : 'Collapse info'}
+        aria-expanded={!collapsed}
+        aria-label={collapsed
+          ? { tr: 'Yıl bilgilerini aç', en: 'Expand year details', ar: 'عرض تفاصيل السنة' }[lang]
+          : { tr: 'Yıl bilgilerini kapat', en: 'Collapse year details', ar: 'إخفاء تفاصيل السنة' }[lang]}
         style={{
           position: 'absolute', top: 2, right: 4, background: 'none',
           border: 'none', color: '#a89b8c', cursor: 'pointer', fontSize: 12,
@@ -100,6 +103,9 @@ export default function YearInfoPanel({ year, lang, onFlyTo }) {
         <div
           className="yip-row yip-row--dyn"
           onClick={() => setCollapsed(false)}
+          onKeyDown={e => {
+            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setCollapsed(false); }
+          }}
           role="button" tabIndex={0}
           style={{ cursor: 'pointer' }}
         >
@@ -120,12 +126,12 @@ export default function YearInfoPanel({ year, lang, onFlyTo }) {
         onClick={() => info.top3[0] && handleFly(info.top3[0].lat, info.top3[0].lon, 5)}
         role="button" tabIndex={0}
         onKeyDown={e => e.key === 'Enter' && info.top3[0] && handleFly(info.top3[0].lat, info.top3[0].lon, 5)}
-        aria-label={{ tr: `Aktif hanedanlar: ${info.activeCount}`, en: `Active dynasties: ${info.activeCount}`, ar: `` }[lang]}
+        aria-label={{ tr: `Aktif hanedanlar: ${info.activeCount}`, en: `Active dynasties: ${info.activeCount}`, ar: `الأسر الحاكمة: ${info.activeCount}` }[lang]}
       >
         <span className="yip-icon">🏛</span>
         <span className="yip-count">{info.activeCount}</span>
         <span className="yip-label">
-          {{ tr: 'aktif hanedan', en: 'active dynasties', ar: '' }[lang]}
+          {{ tr: 'aktif hanedan', en: 'active dynasties', ar: 'الأسر الحاكمة' }[lang]}
         </span>
         {topNames && <span className="yip-detail">{topNames}</span>}
       </div>
@@ -162,7 +168,7 @@ export default function YearInfoPanel({ year, lang, onFlyTo }) {
               if (coord) handleFly(coord.lat, coord.lon, 6);
             }
           }}
-          aria-label={{ tr: `Yaşayan âlimler: ${livingCount}`, en: `Living scholars: ${livingCount}`, ar: `` }[lang]}
+          aria-label={{ tr: `Yaşayan âlimler: ${livingCount}`, en: `Living scholars: ${livingCount}`, ar: `العلماء الأحياء: ${livingCount}` }[lang]}
         >
           <span className="yip-icon">📚</span>
           <span className="yip-count">{livingCount}</span>

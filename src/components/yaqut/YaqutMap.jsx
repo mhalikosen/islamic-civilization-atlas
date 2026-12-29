@@ -1,3 +1,4 @@
+import { addBasemap } from '../../config/basemap';
 import { useEffect, useRef, useCallback, useMemo, useState, lazy, Suspense } from 'react';
 import L from 'leaflet';
 import { hn } from '../../data/i18n-utils';
@@ -7,8 +8,6 @@ import T from '../../data/i18n';
 const YaqutGlobe = lazy(() => import('./YaqutGlobe'));
 
 /* ═══ Map config ═══ */
-const TILE_URL = 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
-const TILE_ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> &copy; <a href="https://carto.com/">CARTO</a>';
 
 const CENTER = [30, 45]; // Islamic world center
 const ZOOM = 4;
@@ -58,7 +57,7 @@ function FlatMap({ lang, ty, data, selectedId, selectedEntry, detailData, onSele
       zoomControl: false,
       attributionControl: true,
     });
-    L.tileLayer(TILE_URL, { attribution: TILE_ATTR, maxZoom: 18 }).addTo(map);
+    addBasemap(map);
     L.control.zoom({ position: 'topright' }).addTo(map);
     mapRef.current = map;
 

@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, lazy, Suspense } from 'react';
+import { useCardOpen } from '../../hooks/useAtlasAnalytics';
 import DarpSidebar from './DarpSidebar';
 import DarpMap from './DarpMap';
 import DarpIdCard from './DarpIdCard';
@@ -28,6 +29,7 @@ export default function DarpView({ lang = 'tr', t: parentT, isMobile = false, in
   const [metadata, setMetadata] = useState(null);
   const [loading, setLoading] = useState(true);
   const [selectedMint, setSelectedMint] = useState(null);
+  useCardOpen(selectedMint?.id, 'mint');
   const [mintDetail, setMintDetail] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [showAnalytics, setShowAnalytics] = useState(false);

@@ -2,7 +2,7 @@
  * FeedbackModal.jsx — islamicatlas.org Görüş & Öneri / Feedback & Suggestions
  * 
  * Trilingual (TR/EN/AR), dark theme, Google Sheets backend.
- * Usage: <FeedbackModal lang={lang} />
+ * The floating control and mobile menu open the same form.
  */
 
 import { useState, useCallback } from 'react';
@@ -85,8 +85,7 @@ const L = {
   },
 };
 
-export default function FeedbackModal({ lang = 'tr' }) {
-  const [open, setOpen] = useState(false);
+export default function FeedbackModal({ lang = 'tr', open, setOpen, showTrigger }) {
   const [status, setStatus] = useState('idle'); // idle | sending | success | error
   const [form, setForm] = useState({
     type: 'general',
@@ -153,7 +152,7 @@ export default function FeedbackModal({ lang = 'tr' }) {
   return (
     <>
       {/* ── Floating Button ── */}
-      <button
+      {showTrigger && <button
         className="fb-trigger"
         onClick={() => setOpen(true)}
         title={t.btn}
@@ -163,7 +162,7 @@ export default function FeedbackModal({ lang = 'tr' }) {
           <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
         </svg>
         <span className="fb-trigger-text">{t.btn}</span>
-      </button>
+      </button>}
 
       {/* ── Modal Overlay ── */}
       {open && (

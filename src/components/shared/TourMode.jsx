@@ -1,3 +1,4 @@
+import { measure } from '../../hooks/useAtlasAnalytics';
 import { useState, useEffect, useRef } from 'react';
 import T from '../../data/i18n';
 import TOURS from '../../data/tours';
@@ -34,6 +35,7 @@ export default function TourMode({ lang, onNavigate, onClose, onTourComplete }) 
     // Tour completion check
     if (tour && step === tour.stops.length - 1 && !completedRef.current.has(tour.id)) {
       completedRef.current.add(tour.id);
+      measure('atlas_tour_complete', tour.id);
       if (onTourComplete) onTourComplete(tour.id);
     }
   }, [step, tourId, onNavigate]);
@@ -57,7 +59,12 @@ export default function TourMode({ lang, onNavigate, onClose, onTourComplete }) 
           </div>
           <div className="tour-grid">
             {TOURS.map(t2 => (
-              <button key={t2.id} className="tour-card" onClick={() => { setTourId(t2.id); setStep(0); }}>
+              <button key={t2.id} className="tour-card" onClick={() => {
+                measure('atlas_tour_start', t2.id);
+                completedRef.current.delete(t2.id);
+                setTourId(t2.id);
+                setStep(0);
+              }}>
                 <span className="tour-card-icon">{t2.icon}</span>
                 <span className="tour-card-title">{lf(t2, 'title')}</span>
                 <span className="tour-card-desc">{lf(t2, 'desc')}</span>

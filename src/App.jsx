@@ -1,3 +1,5 @@
+import { useAtlasAnalytics, measure } from './hooks/useAtlasAnalytics';
+import AnalyticsChoice from './components/shared/AnalyticsChoice';
 import FeedbackModal from './components/shared/FeedbackModal';
 import './styles/feedback.css';
 import { useState, useRef, useCallback, useEffect, Suspense, lazy } from 'react';
@@ -26,7 +28,6 @@ const BattleView    = lazy(() => import('./components/battles/BattleView'));
 const CausalView    = lazy(() => import('./components/causal/CausalView'));
 const DiaView       = lazy(() => import('./components/dia/DiaView'));
 const Ei1View       = lazy(() => import('./components/ei1/Ei1View'));
-const AIChatPanel   = lazy(() => import('./components/ai/AIChatPanel'));
 const DarpView     = lazy(() => import('./components/darpislam/DarpView'));
 const RihlaView    = lazy(() => import('./components/rihla/RihlaView'));
 const KhitatView  = lazy(() => import('./components/khitat/KhitatView'));
@@ -62,14 +63,25 @@ function NavDropdown({ label, items, activeTab, onSelect }) {
     return () => document.removeEventListener('mousedown', onClick);
   }, []);
 
-  const onEnter = () => { clearTimeout(timer.current); setOpen(true); };
-  const onLeave = () => { timer.current = setTimeout(() => setOpen(false), 200); };
+  const onEnter = e => {
+    if (e.pointerType !== 'mouse') return;
+    clearTimeout(timer.current);
+    setOpen(true);
+  };
+  const onLeave = e => {
+    if (e.pointerType === 'mouse' && !ref.current?.contains(document.activeElement)) {
+      timer.current = setTimeout(() => setOpen(false), 200);
+    }
+  };
 
   return (
     <div className={`nav-dropdown${open ? ' open' : ''}`} ref={ref}
-      onMouseEnter={onEnter} onMouseLeave={onLeave}>
+      onPointerEnter={onEnter} onPointerLeave={onLeave}
+      onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false); }}
+      onKeyDown={e => { if (e.key === 'Escape') { setOpen(false); ref.current.querySelector('button').focus(); } }}>
       <button className={`nav-dropdown-trigger${hasActive ? ' has-active' : ''}`}
-        onClick={() => setOpen(p => !p)} aria-expanded={open} aria-haspopup="true">
+        onClick={e => setOpen(p => e.detail && window.matchMedia('(hover: hover)').matches ? true : !p)}
+        aria-expanded={open} aria-haspopup="true">
         {label} <span className="nav-dropdown-arrow">▾</span>
       </button>
       <div className="nav-dropdown-panel" role="menu">
@@ -107,7 +119,9 @@ function LangDropdown({ lang, setLang }) {
   }, []);
 
   return (
-    <div className={`lang-dropdown${open ? ' open' : ''}`} ref={ref}>
+    <div className={`lang-dropdown${open ? ' open' : ''}`} ref={ref}
+      onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false); }}
+      onKeyDown={e => { if (e.key === 'Escape') { setOpen(false); ref.current.querySelector('button').focus(); } }}>
       <button className="lang-dropdown-trigger" onClick={() => setOpen(p => !p)}
         aria-expanded={open} aria-haspopup="true">
         {current.flag} {current.short} <span className="nav-dropdown-arrow">▾</span>
@@ -126,7 +140,7 @@ function LangDropdown({ lang, setLang }) {
   );
 }
 
-const VALID_TABS = ['cityatlas', 'map', 'dashboard', 'timeline', 'links', 'scholars', 'battles', 'alam', 'yaqut', 'dia', 'ei1', 'rihla', 'khitat', 'lestrange', 'science', 'salibiyyat', 'evliya', 'muqaddasi', 'admin'];
+const VALID_TABS = ['darpislam', 'cityatlas', 'map', 'dashboard', 'timeline', 'links', 'scholars', 'battles', 'alam', 'yaqut', 'dia', 'ei1', 'rihla', 'khitat', 'lestrange', 'science', 'salibiyyat', 'evliya', 'muqaddasi', 'admin'];
 
 /* Tab order for swipe navigation (excludes admin) */
 const SWIPE_TAB_ORDER = ['map', 'dashboard', 'alam', 'dia', 'ei1', 'scholars', 'rihla', 'yaqut', 'lestrange', 'khitat', 'salibiyyat'];
@@ -176,17 +190,24 @@ function shouldShowLanding() {
 
 export default function App() {
   const [lang, setLang] = useState('tr');
+  useEffect(() => {
+    document.documentElement.lang = lang;
+    document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+  }, [lang]);
   const [showLanding, setShowLanding] = useState(shouldShowLanding);
   const [tab, setTab] = useState(() => { const h = parseHash(); return h ? h.tab : 'map'; });
   const [entityRoute, setEntityRoute] = useState(() => { const h = parseHash(); return h?.entityRoute || null; });
   const [hashParams, setHashParams] = useState(() => { const h = parseHash(); return h?.params || {}; });
-  const [menuOpen, setMenuOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [quizOpen, setQuizOpen] = useState(false);
   const [showOnboarding, setShowOnboarding] = useState(false);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
   const mapRef = useRef(null);
   const t = T[lang];
+  const onLanding = showLanding && !entityRoute && tab !== 'admin';
+  const analytics = useAtlasAnalytics(onLanding ? 'landing' : tab, lang);
+  const notice = analytics && <AnalyticsChoice {...analytics} />;
 
   /* ═══ Mobile detection (≤768px) ═══ */
   const [isMobile, setIsMobile] = useState(() => typeof window !== 'undefined' && window.innerWidth <= 768);
@@ -239,7 +260,6 @@ export default function App() {
 
   const selectTab = (v) => {
     setTab(v);
-    setMenuOpen(false);
     setEntityRoute(null);
     setHashParams({});
     try { window.history.replaceState(null, '', '#' + v); } catch {}
@@ -253,8 +273,14 @@ export default function App() {
     }, tab !== 'map' ? 300 : 50);
   }, [tab]);
 
+  const handlePopupOpen = useCallback((type, id) => {
+    measure('atlas_card_open', type);
+    recordDiscovery(type, id);
+  }, [recordDiscovery]);
+
   /* Search select → flyTo + discovery */
-  const handleSearchSelect = useCallback((item) => {
+  const handleSearchSelect = useCallback((item, random = false) => {
+    measure(random ? 'atlas_random_select' : 'atlas_search_select', item?.type);
     if (item && item.type) recordDiscovery(item.type, item.obj?.id || item.name_tr);
   }, [recordDiscovery]);
 
@@ -314,6 +340,7 @@ export default function App() {
   }, []);
 
   const handleLandingEnter = useCallback(() => {
+    measure('atlas_explore', 'landing');
     setShowLanding(false);
   }, []);
 
@@ -334,7 +361,12 @@ export default function App() {
 
   /* Landing page */
   if (showLanding) {
-    return <LandingPage lang={lang} setLang={setLang} onEnter={handleLandingEnter} />;
+    return (
+      <>
+        <LandingPage lang={lang} setLang={setLang} onEnter={handleLandingEnter} />
+        {notice}
+      </>
+    );
   }
 
   return (
@@ -345,12 +377,6 @@ export default function App() {
       </a>
       <header className="header" role="banner">
         <div className="header-left">
-          <button className="hamburger" onClick={() => setMenuOpen(p => !p)}
-            aria-label={{ tr: 'Menü', en: 'Menu', ar: 'القائمة' }[lang]} aria-expanded={menuOpen}>
-            <span className={`hb-line${menuOpen ? ' open' : ''}`} />
-            <span className={`hb-line${menuOpen ? ' open' : ''}`} />
-            <span className={`hb-line${menuOpen ? ' open' : ''}`} />
-          </button>
           {tab === 'map' && (
             <button className="sidebar-toggle" onClick={() => setSidebarOpen(p => !p)}
               aria-label={{ tr: 'Filtreler', en: 'Filters', ar: 'المرشحات' }[lang]}>☰</button>
@@ -362,9 +388,9 @@ export default function App() {
           </div>
         </div>
         {/* Mobile search bar */}
-        <div className="header-search-mobile">
+        {isMobile && <div className="header-search-mobile">
           <SearchBar lang={lang} onFlyTo={handleFlyTo} onSelectEntity={handleSearchSelect} />
-        </div>
+        </div>}
 
         {/* ═══ Desktop: Grouped Navigation ═══ */}
         <nav className="header-nav-grouped" role="navigation"
@@ -383,7 +409,7 @@ export default function App() {
               { id: 'lestrange', label: t.tabs.lestrange || '🗺️ Le Strange', badge: '434', preload: '/data/le_strange_eastern_caliphate.json' },
               { id: 'cityatlas', label: t.tabs.cityatlas || '🏙️ Şehir Atlası', badge: '1,020', preload: '/data/city-atlas/konya.json' },
               { id: 'darpislam', label: t.tabs.darpislam, badge: '3.5K', preload: '/data/darpislam_lite.json' },
-              { id: 'science', label: t.tabs.science || '🔬 Bilim Atlası', badge: '182', preload: '/data/science_layer.json' },
+              { id: 'science', label: t.tabs.science || '🔬 Bilim Atlası', badge: import.meta.env.ATLAS_SCIENCE_COUNT, preload: '/data/science_layer.json' },
               { id: 'salibiyyat', label: t.tabs.salibiyyat || '⚔️ Salibiyyât', badge: '790', preload: '/data/salibiyyat_atlas_layer.json' },
               { id: 'evliya', label: t.tabs.evliya || '🐫 Evliyâ Çelebi', badge: '5,444', preload: '/data/evliya_atlas_layer.json' },
               { id: 'muqaddasi', label: t.tabs.muqaddasi || '📐 Makdisî', badge: '2,049', preload: '/data/muqaddasi_atlas_layer.json' },
@@ -402,9 +428,9 @@ export default function App() {
             activeTab={tab}
             onSelect={selectTab}
           />
-          <div className="header-search-desktop">
+          {!isMobile && <div className="header-search-desktop">
             <SearchBar lang={lang} onFlyTo={handleFlyTo} onSelectEntity={handleSearchSelect} />
-          </div>
+          </div>}
         </nav>
 
         {/* ═══ Desktop: Utility buttons ═══ */}
@@ -412,73 +438,18 @@ export default function App() {
           <button className="header-icon-btn" onClick={() => setQuizOpen(true)} title="Quiz">🎓</button>
           <GlossaryModal lang={lang} />
           <ProgressTracker lang={lang} progress={progress} onReset={resetProgress} />
-          <AboutModal lang={lang} onResetOnboarding={resetOnboarding} onResetLanding={resetLanding}
+          <AboutModal lang={lang} analytics={analytics} onResetOnboarding={resetOnboarding} onResetLanding={resetLanding}
             externalOpen={aboutOpen} onExternalClose={() => setAboutOpen(false)} />
           <ThemeToggle compact />
           <LangDropdown lang={lang} setLang={setLang} />
           <button className="header-icon-btn" onClick={() => selectTab('admin')} title="Admin">⚙</button>
         </div>
 
-        {/* ═══ Mobile/Tablet: Hamburger Drawer (ONLY rendered on mobile) ═══ */}
-        {isMobile && (
-          <nav className={`header-right${menuOpen ? ' mobile-open' : ''}`} role="navigation"
-            aria-label={{ tr: 'Mobil navigasyon', en: 'Mobile navigation', ar: 'التنقل المتنقل' }[lang]}>
-            <div className="header-search-desktop">
-              <SearchBar lang={lang} onFlyTo={handleFlyTo} onSelectEntity={handleSearchSelect} />
-            </div>
-            <div className="tabs" role="tablist" aria-label={{ tr: 'Görünüm seçimi', en: 'View selection', ar: 'اختيار العرض' }[lang]}>
-              <button role="tab" aria-selected={tab === 'map'} className={`tab${tab === 'map' ? ' active' : ''}`} onClick={() => selectTab('map')}>{t.tabs.map}</button>
-              <button role="tab" aria-selected={tab === 'dashboard'} className={`tab${tab === 'dashboard' ? ' active' : ''}`} onClick={() => selectTab('dashboard')}>{t.tabs.dashboard}</button>
-              <button role="tab" aria-selected={tab === 'timeline'} className={`tab${tab === 'timeline' ? ' active' : ''}`} onClick={() => selectTab('timeline')}>{t.tabs.timeline}</button>
-              <button role="tab" aria-selected={tab === 'links'} className={`tab${tab === 'links' ? ' active' : ''}`} onClick={() => selectTab('links')}>{t.tabs.links}</button>
-              <button role="tab" aria-selected={tab === 'scholars'} className={`tab${tab === 'scholars' ? ' active' : ''}`} onClick={() => selectTab('scholars')}>{t.tabs.scholars}</button>
-              <button role="tab" aria-selected={tab === 'battles'} className={`tab${tab === 'battles' ? ' active' : ''}`} onClick={() => selectTab('battles')}>{t.tabs.battles}</button>
-              <button role="tab" aria-selected={tab === 'alam'} className={`tab${tab === 'alam' ? ' active' : ''}`} onClick={() => selectTab('alam')}
-                onMouseEnter={() => preloadData('/data/alam_lite.json')}>{t.tabs.alam}</button>
-              <button role="tab" aria-selected={tab === 'yaqut'} className={`tab${tab === 'yaqut' ? ' active' : ''}`} onClick={() => selectTab('yaqut')}
-                onMouseEnter={() => preloadData('/data/yaqut_lite.json')}>{t.tabs.yaqut}</button>
-              <button role="tab" aria-selected={tab === 'dia'} className={`tab${tab === 'dia' ? ' active' : ''}`} onClick={() => selectTab('dia')}
-                onMouseEnter={() => preloadData('/data/dia_lite.json')}>{t.tabs.dia}</button>
-              <button role="tab" aria-selected={tab === 'ei1'} className={`tab${tab === 'ei1' ? ' active' : ''}`} onClick={() => selectTab('ei1')}
-                onMouseEnter={() => preloadData('/data/ei1_lite.json')}>{t.tabs.ei1}</button>
-              <button role="tab" aria-selected={tab === 'darpislam'} className={`tab${tab === 'darpislam' ? ' active' : ''}`} onClick={() => selectTab('darpislam')}
-                onMouseEnter={() => preloadData('/data/darpislam_lite.json')}>{t.tabs.darpislam}</button>
-              <button role="tab" aria-selected={tab === 'rihla'} className={`tab${tab === 'rihla' ? ' active' : ''}`} onClick={() => selectTab('rihla')}
-                onMouseEnter={() => preloadData('/data/ibn_battuta_atlas_layer.json')}>{t.tabs.rihla || 'İbn Battûta'}</button>
-              <button role="tab" aria-selected={tab === 'lestrange'} className={`tab${tab === 'lestrange' ? ' active' : ''}`} onClick={() => selectTab('lestrange')}
-                onMouseEnter={() => preloadData('/data/le_strange_eastern_caliphate.json')}>{t.tabs.lestrange || '🗺️ Le Strange'}</button>
-              <button role="tab" aria-selected={tab === 'science'} className={`tab${tab === 'science' ? ' active' : ''}`} onClick={() => selectTab('science')}
-                onMouseEnter={() => preloadData('/data/science_layer.json')}>{'🔬 ' + (t.tabs.science || 'Bilim Atlası')}</button>
-              <button role="tab" aria-selected={tab === 'salibiyyat'} className={`tab${tab === 'salibiyyat' ? ' active' : ''}`} onClick={() => selectTab('salibiyyat')} onMouseEnter={() => preloadData('/data/salibiyyat_atlas_layer.json')}>{"⚔️ " + (t.tabs.salibiyyat || "Salibiyyât")}</button>
-              <button role="tab" aria-selected={tab === 'evliya'} className={`tab${tab === 'evliya' ? ' active' : ''}`} onClick={() => selectTab('evliya')} onMouseEnter={() => preloadData('/data/evliya_atlas_layer.json')}>{"🐫 " + (t.tabs.evliya || "Evliyâ Çelebi")}</button>
-              <button role="tab" aria-selected={tab === 'muqaddasi'} className={`tab${tab === 'muqaddasi' ? ' active' : ''}`} onClick={() => selectTab('muqaddasi')} onMouseEnter={() => preloadData('/data/muqaddasi_atlas_layer.json')}>{"📐 " + (t.tabs.muqaddasi || "Makdisî")}</button>
-            </div>
-            <button className="quiz-trigger" onClick={() => setQuizOpen(true)}
-              aria-label={{ tr: 'Bilgi yarışması', en: 'Knowledge quiz', ar: 'اختبار المعرفة' }[lang]}>🎓 Quiz</button>
-            <GlossaryModal lang={lang} />
-            <ProgressTracker lang={lang} progress={progress} onReset={resetProgress} />
-            <AboutModal lang={lang} onResetOnboarding={resetOnboarding} onResetLanding={resetLanding}
-            externalOpen={aboutOpen} onExternalClose={() => setAboutOpen(false)} />
-            <ThemeToggle />
-            <button className="admin-trigger" onClick={() => selectTab('admin')}
-              title="Admin Panel" style={{ background:'none',border:'none',cursor:'pointer',fontSize:14,color:'#a89b8c',padding:'4px 8px',borderRadius:4 }}>⚙</button>
-            <div className="lang-switcher">
-              {['tr', 'en', 'ar'].map(l => (
-                <button key={l}
-                  className={`lang-btn${lang === l ? ' active' : ''}`}
-                  onClick={() => setLang(l)}
-                  aria-label={l === 'ar' ? 'العربية' : l === 'en' ? 'English' : 'Türkçe'}>
-                  {{ tr: '🇹🇷 TR', en: '🇬🇧 EN', ar: '🇸🇦 AR' }[l]}
-                </button>
-              ))}
-            </div>
-          </nav>
-        )}
       </header>
-      {menuOpen && <div className="mobile-backdrop" onClick={() => setMenuOpen(false)} />}
+      {notice}
       <main id="main-content" ref={swipeRef} className={`main${sidebarOpen ? ' sidebar-visible' : ''}`} role="main">
         <Suspense fallback={<LazyLoader />}>
-        {tab === 'map' ? <MapView lang={lang} t={t} sidebarOpen={sidebarOpen} mapRef={mapRef} onPopupOpen={recordDiscovery} onTourComplete={handleTourComplete} onCloseSidebar={() => setSidebarOpen(false)} entityRoute={entityRoute} onEntityRouteConsumed={clearEntityRoute} /> :
+        {tab === 'map' ? <MapView lang={lang} t={t} sidebarOpen={sidebarOpen} mapRef={mapRef} onPopupOpen={handlePopupOpen} onTourComplete={handleTourComplete} onCloseSidebar={() => setSidebarOpen(false)} entityRoute={entityRoute} onEntityRouteConsumed={clearEntityRoute} /> :
          tab === 'dashboard' ? <Dashboard lang={lang} t={t} onTabChange={selectTab} /> :
          tab === 'timeline' ? <TimelineView lang={lang} t={t} /> :
          tab === 'scholars' ? <ScholarView lang={lang} t={t} /> :
@@ -506,14 +477,15 @@ export default function App() {
           lang={lang}
           onQuiz={() => setQuizOpen(true)}
           onAbout={() => setAboutOpen(true)}
+          onFeedback={() => setFeedbackOpen(true)}
           onLang={setLang}
         />
       )}
       {quizOpen && <Suspense fallback={<LazyLoader />}><QuizMode lang={lang} onFlyTo={handleFlyTo} onClose={() => setQuizOpen(false)} /></Suspense>}
       <BadgeToast badge={newBadge} lang={lang} onDismiss={() => setNewBadge(null)} />
-      <Suspense fallback={null}><AIChatPanel lang={lang} onFlyTo={handleFlyTo} /></Suspense>
       {showOnboarding && <Onboarding lang={lang} onDone={handleOnboardingDone} />}
-      <FeedbackModal lang={lang} />
+      <FeedbackModal lang={lang} open={feedbackOpen} setOpen={setFeedbackOpen}
+        showTrigger={!isMobile || tab === 'map'} />
     </div>
   );
 }

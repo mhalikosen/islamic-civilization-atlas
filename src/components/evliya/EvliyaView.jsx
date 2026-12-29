@@ -4,6 +4,7 @@
  * v8.0.0.0 — improved
  */
 import React, { useState, useEffect, useMemo, useCallback, useRef, lazy, Suspense } from 'react';
+import { useCardOpen } from '../../hooks/useAtlasAnalytics';
 import EvliyaMap from './EvliyaMap';
 import EvliyaSidebar from './EvliyaSidebar';
 import EvliyaDetail from './EvliyaDetail';
@@ -80,6 +81,7 @@ export default function EvliyaView({
 
   // UI state
   const [selectedPlace, setSelectedPlace] = useState(null);
+  useCardOpen(selectedPlace?.id, 'place');
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [showDashboard, setShowDashboard] = useState(false);
 

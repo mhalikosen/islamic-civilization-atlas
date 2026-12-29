@@ -111,8 +111,9 @@ function getRulerStartYear(r) {
 }
 
 /* ─── Main Component ─── */
-export default function YearExplorer({ lang = 'tr', onFlyTo, onClose }) {
-  const [year, setYear] = useState(1000);
+export default function YearExplorer({ lang = 'tr', initialYear = 1000, onFlyTo, onClose }) {
+  const [year, setYear] = useState(initialYear);
+  const [yearDraft, setYearDraft] = useState(null);
   const t = LABELS[lang] || LABELS.en;
 
   const { data: alamData } = useAsyncData('/data/alam_lite.json');
@@ -166,8 +167,9 @@ export default function YearExplorer({ lang = 'tr', onFlyTo, onClose }) {
 
   const handleSlider = useCallback((e) => setYear(+e.target.value), []);
   const handleInput = useCallback((e) => {
-    const v = +e.target.value;
-    if (v >= 622 && v <= 2000) setYear(v);
+    setYearDraft(e.target.value);
+    const v = e.target.valueAsNumber;
+    if (Number.isInteger(v) && v >= 622 && v <= 2000) setYear(v);
   }, []);
 
   /* ─── Card renderer ─── */
@@ -255,8 +257,10 @@ export default function YearExplorer({ lang = 'tr', onFlyTo, onClose }) {
             type="number"
             className="ye-year-input"
             min={622} max={2000}
-            value={year}
+            value={yearDraft ?? year}
             onChange={handleInput}
+            onBlur={() => setYearDraft(null)}
+            onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }}
             aria-label={t.year}
           />
           <input

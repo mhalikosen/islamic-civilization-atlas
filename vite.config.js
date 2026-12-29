@@ -1,11 +1,15 @@
+import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
+// Only the count is bundled into the shell. The full dataset stays lazy-loaded.
+const science = JSON.parse(readFileSync(new URL('./public/data/science_layer.json', import.meta.url), 'utf8'));
+
 export default defineConfig({
+  define: { 'import.meta.env.ATLAS_SCIENCE_COUNT': JSON.stringify(science.scholars.length) },
   base: '/',
   plugins: [react()],
   server: { port: 3000, open: true },
-  // .env is auto-loaded by Vite — VITE_GROQ_KEY available via import.meta.env
   build: {
     rollupOptions: {
       output: {

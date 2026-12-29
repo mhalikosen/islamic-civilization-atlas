@@ -25,7 +25,10 @@ export default function useSwipeGesture({
 
   const onTouchStart = useCallback((e) => {
     try {
-      if (!enabled) return;
+      swiping.current = false;
+      if (!enabled || e.touches.length !== 1) return;
+      // Reserve horizontal drags for the map and the range controls.
+      if (e.target.closest?.('.leaflet-container, input, select, textarea, [role="slider"]')) return;
       const touch = e.touches?.[0];
       if (!touch) return;
       startX.current = touch.clientX;

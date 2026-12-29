@@ -1,4 +1,5 @@
 import { useState, useMemo, useCallback, useEffect, Component } from 'react';
+import { useCardOpen } from '../../hooks/useAtlasAnalytics';
 import useAsyncData from '../../hooks/useAsyncData.jsx';
 import SkeletonLoader from '../shared/SkeletonLoader';
 import RihlaSidebar from './RihlaSidebar';
@@ -228,6 +229,7 @@ function RihlaViewInner({ lang, initialSearch }) {
   }, []);
 
   const selectedStop = selectedId ? stopMap[selectedId] : null;
+  useCardOpen(selectedStop?.id, 'stop');
 
   if (loading || !rawData) return <SkeletonLoader variant="list" rows={10} message={tr.loading} />;
   if (error) return (

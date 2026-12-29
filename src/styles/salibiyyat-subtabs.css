@@ -149,7 +149,18 @@
 .sal-timeline-distbar { padding: 16px; margin-bottom: 20px; }
 .sal-distbar { display: flex; align-items: flex-end; gap: 1px; height: 80px; }
 .sal-distbar--tall { height: 128px; }
-.sal-distbar__col { flex: 1; display: flex; flex-direction: column; align-items: center; }
+/* Give percentage-height bars a definite reference height even on mobile. */
+.sal-distbar__col {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+}
+.sal-timeline-distbar .sal-distbar { margin-top: 12px; }
+.sal-timeline-distbar .sal-distbar__bar { flex-shrink: 0; }
 .sal-distbar__col:hover .sal-distbar__cnt { opacity: 1; }
 .sal-distbar__cnt { font-size: 0.5rem; color: #8a7e6c; opacity: 0; transition: opacity 0.2s; margin-bottom: 2px; }
 .sal-distbar__bar { width: 100%; border-radius: 2px 2px 0 0; transition: opacity 0.3s; }
@@ -374,4 +385,43 @@
 }
 .sal-subtab-container {
   padding-bottom: 60px;
+}
+
+/* An accessible alternative to pointing at individual canvas dots. */
+.sal-point-picker {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding: 12px;
+  border-top: 1px solid var(--sal-border);
+  font-size: 0.85rem;
+  color: var(--sal-text);
+  contain: inline-size;
+}
+.sal-point-picker label { min-width: 0; }
+.sal-point-picker select {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 6px;
+  border-radius: 6px;
+  padding: 6px;
+  background: var(--sal-bg);
+  color: var(--sal-text);
+  border: 1px solid var(--sal-muted);
+  font: inherit;
+  text-overflow: ellipsis;
+}
+.sal-point-picker select:focus-visible { outline: 2px solid var(--sal-gold); }
+.sal-point-detail { grid-column: 1 / -1; line-height: 1.6; overflow-wrap: anywhere; }
+.sal-point-detail:empty { display: none; }
+.sal-point-detail strong { display: block; color: var(--sal-gold); }
+@media (max-width: 768px) {
+  .sal-point-picker { grid-template-columns: minmax(0, 1fr); }
+  .sal-point-picker select { font-size: 16px; }
+}
+.sal-subtab-wrap:has(.sal-canvas-timeline-wrap) {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
 }

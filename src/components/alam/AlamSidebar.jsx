@@ -77,7 +77,7 @@ export default function AlamSidebar({
   topProfessions, allRegions, madhabs,
 }) {
   const t = T[lang];
-  const [filtersOpen, setFiltersOpen] = useState(true);
+  const [filtersOpen, setFiltersOpen] = useState(() => !window.matchMedia('(max-width: 900px)').matches);
   const debounceRef = useRef(null);
 
   const handleSearchChange = useCallback((e) => {

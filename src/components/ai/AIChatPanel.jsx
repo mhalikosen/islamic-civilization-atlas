@@ -3,7 +3,6 @@
  * ===============================================
  * v2 — Session 29:
  *   A5: Chat history persistence + "New Chat" button
- *   A6: Fallback notice in header when quota exhausted
  *   B6: Mobile FAB collision fix (CSS)
  */
 
@@ -14,7 +13,7 @@ import AIChatSuggestions from './AIChatSuggestions';
 import { AI_ENABLED } from '../../config/ai';
 import '../../styles/ai-chat.css';
 
-export default function AIChatPanel({ lang, onFlyTo }) {
+export default function AIChatPanel({ lang }) {
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState('');
   const [showHistory, setShowHistory] = useState(false);
@@ -24,7 +23,6 @@ export default function AIChatPanel({ lang, onFlyTo }) {
   const {
     messages,
     loading,
-    remaining,
     engineReady,
     engineError,
     chatHistory,
@@ -33,7 +31,7 @@ export default function AIChatPanel({ lang, onFlyTo }) {
     newChat,
     loadChat,
     initEngine,
-  } = useAIChat({ lang, onFlyTo });
+  } = useAIChat({ lang });
 
   // ─── Initialize engine on first open ──────────────────────────
   useEffect(() => {
@@ -91,7 +89,6 @@ export default function AIChatPanel({ lang, onFlyTo }) {
       placeholder: 'İslam tarihi hakkında sorun...',
       send: 'Gönder',
       loading: 'Düşünüyor...',
-      remaining: remaining > 0 ? `${remaining} soru kaldı` : 'Limit doldu',
       clear: 'Temizle',
       newChat: 'Yeni Sohbet',
       history: 'Geçmiş',
@@ -105,7 +102,6 @@ export default function AIChatPanel({ lang, onFlyTo }) {
       placeholder: 'Ask about Islamic history...',
       send: 'Send',
       loading: 'Thinking...',
-      remaining: remaining > 0 ? `${remaining} questions left` : 'Limit reached',
       clear: 'Clear',
       newChat: 'New Chat',
       history: 'History',
@@ -119,7 +115,6 @@ export default function AIChatPanel({ lang, onFlyTo }) {
       placeholder: 'اسأل عن التاريخ الإسلامي...',
       send: 'إرسال',
       loading: 'يفكر...',
-      remaining: remaining > 0 ? `${remaining} أسئلة متبقية` : 'تم الوصول إلى الحد',
       clear: 'مسح',
       newChat: 'محادثة جديدة',
       history: 'السجل',
@@ -165,9 +160,6 @@ export default function AIChatPanel({ lang, onFlyTo }) {
             <span className="ai-panel-badge">beta</span>
           </div>
           <div className="ai-panel-actions">
-            <span className={`ai-remaining${remaining <= 0 ? ' ai-remaining-zero' : ''}`}>
-              {t.remaining}
-            </span>
             {/* New Chat button */}
             <button className="ai-new-btn" onClick={handleNewChat} title={t.newChat}>＋</button>
             {/* History toggle */}
@@ -181,10 +173,7 @@ export default function AIChatPanel({ lang, onFlyTo }) {
           </div>
         </div>
 
-        {/* Fallback mode notice (A6) */}
-        {remaining <= 0 && (
-          <div className="ai-fallback-banner">{t.fallbackMode}</div>
-        )}
+        <div className="ai-fallback-banner">{t.fallbackMode}</div>
 
         {/* Chat History Dropdown (A5) */}
         {showHistory && (

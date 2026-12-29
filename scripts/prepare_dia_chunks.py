@@ -3,7 +3,7 @@
 DİA HTML → Chunked JSON for MiniSearch RAG
 ==========================================
 Parses TDV İslâm Ansiklopedisi HTML files into ~500-word chunks
-for client-side search and Groq LLM context.
+for client-side search.
 
 Usage:
     python scripts/prepare_dia_chunks.py --input ~/dia_html/ --output public/data/dia_chunks.json

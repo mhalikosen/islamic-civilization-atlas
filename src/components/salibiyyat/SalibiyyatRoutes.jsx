@@ -1,3 +1,4 @@
+import { addBasemap } from '../../config/basemap';
 import { useState, useEffect, useRef } from 'react';
 import L from 'leaflet';
 
@@ -29,9 +30,7 @@ export default function SalibiyyatRoutes({ routes = [], tr = {}, lang = 'tr' }) 
 
     const map = L.map(miniMapRef.current, { zoomControl: false, attributionControl: false })
       .setView([38, 28], 4);
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-      maxZoom: 18, subdomains: 'abcd'
-    }).addTo(map);
+    addBasemap(map);
 
     const r = selected;
     const coords = (r.waypoints || r.wp || []).map(w => [w.lat || w.a, w.lon || w.o]);

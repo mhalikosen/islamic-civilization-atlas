@@ -1,3 +1,4 @@
+import { addBasemap } from '../../config/basemap';
 import { useEffect, useRef, useCallback, useMemo, useState } from 'react';
 import T from '../../data/i18n';
 import L from 'leaflet';
@@ -6,8 +7,6 @@ import { hn } from '../../data/i18n-utils';
 /* ═══ Marker clustering via simple grid-based approach ═══ */
 /* (No external dependency - manual cluster for 7,904 points) */
 
-const TILE_URL = 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
-const TILE_ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> &copy; <a href="https://carto.com/">CARTO</a>';
 
 const CENTER = [30, 45]; // Islamic world center
 const ZOOM = 4;
@@ -55,11 +54,18 @@ export default function AlamMap({ lang, ta, data, selectedId, selectedBio, detai
       zoomControl: false,
       attributionControl: true,
     });
-    L.tileLayer(TILE_URL, { attribution: TILE_ATTR, maxZoom: 18 }).addTo(map);
+    addBasemap(map);
     L.control.zoom({ position: 'topright' }).addTo(map);
     mapRef.current = map;
 
+    // The map can start hidden on phones and reappear after closing a card.
+    const observer = new ResizeObserver(([{ contentRect }]) => {
+      if (contentRect.width && contentRect.height) map.invalidateSize({ animate: false });
+    });
+    observer.observe(mapContainer.current);
+
     return () => {
+      observer.disconnect();
       map.remove();
       mapRef.current = null;
     };
@@ -124,7 +130,7 @@ export default function AlamMap({ lang, ta, data, selectedId, selectedBio, detai
       linesRef.current = null;
     }
 
-    if (!selectedBio || selectedBio.lat == null) return;
+    if (!selectedBio || selectedBio.lat == null || selectedBio.lon == null) return;
 
     // Add highlight ring
     const ring = L.circleMarker([selectedBio.lat, selectedBio.lon], {
@@ -137,8 +143,16 @@ export default function AlamMap({ lang, ta, data, selectedId, selectedBio, detai
     ring.addTo(map);
     selectedMarkerRef.current = ring;
 
-    // Fly to
-    map.flyTo([selectedBio.lat, selectedBio.lon], Math.max(map.getZoom(), 6), { duration: 0.8 });
+    // Leaflet's flyTo divides by the viewport size. A hidden tab has no size.
+    const target = [selectedBio.lat, selectedBio.lon];
+    const zoom = Math.max(map.getZoom(), 6);
+    const container = map.getContainer();
+    if (container.clientWidth && container.clientHeight) {
+      map.invalidateSize({ animate: false });
+      map.flyTo(target, zoom, { duration: 0.8 });
+    } else {
+      map.setView(target, zoom, { animate: false, reset: true });
+    }
 
     // Multi-location lines
     if (detailData && detailData.mc) {

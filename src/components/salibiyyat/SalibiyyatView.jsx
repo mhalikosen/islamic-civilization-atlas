@@ -1,4 +1,5 @@
 import { useState, useMemo, useCallback, useEffect, Component } from 'react';
+import { useCardOpen } from '../../hooks/useAtlasAnalytics';
 import useAsyncData from '../../hooks/useAsyncData.jsx';
 import SkeletonLoader from '../shared/SkeletonLoader';
 import SalibiyyatSidebar from './SalibiyyatSidebar';
@@ -60,13 +61,13 @@ const SOURCE_COLORS = {
 const SAL_T = {
   tr: {
     title: 'Salibiyyât',
-    sub: '6 kaynak · 790 olay · 24 kale · 1096–1438',
+    sub: 'Tarihli kayıtlar',
     loading: 'Salibiyyât verileri yükleniyor…',
     tabMap: 'Harita',
     tabTimeline: 'Zaman Çizelgesi',
     tabSources: 'Kaynaklar',
     tabCompare: 'Karşılaştırma',
-    totalEvents: 'olay',
+    totalEvents: 'olay', allEvents: 'toplam olay',
     sourceCount: 'kaynak',
     castleCount: 'kale',
     clusterCount: 'çoklu kaynak noktası',
@@ -108,7 +109,7 @@ const SAL_T = {
     tabCastles: 'Kaleler',
     tabSources2: 'Kaynaklar',
     routes_page: { title: 'Sefer Güzergâhları', subtitle_ar: 'مسارات الحملات الصليبية', subtitle: 'I.–VIII. Haçlı Seferleri boyunca 11 farklı güzergâh.', land_route: 'Kara Yolu', sea_route: 'Deniz Yolu', stops: 'durak', leaders: 'Liderler', select_route: 'Bir güzergâh seçin' },
-    timeline: { title: 'Zaman Çizelgesi', title_ar: 'الجدول الزمني', subtitle: '1096–1466 yılları arasında {{count}} olayın kronolojik akışı.', source_filter: 'Kaynak', type_filter: 'Olay Türü', all: 'Tümü', showing: '{{count}} olay gösteriliyor', distribution: 'Dağılım', zoom_hint: 'Fare tekerleği ile yakınlaştır/uzaklaştır, sürükleyerek kaydır' },
+    timeline: { title: 'Zaman Çizelgesi', title_ar: 'الجدول الزمني', subtitle: '{{count}} tarihli olay', undated: 'Yılı bilinmeyen {{count}} olay çizelgeye alınmadı.', empty: 'Bu seçimde tarihli olay yok.', source_filter: 'Kaynak', type_filter: 'Olay Türü', all: 'Tümü', showing: '{{count}} olay gösteriliyor', distribution: 'Dağılım', zoom_hint: 'Fare tekerleği ile yakınlaştır/uzaklaştır, sürükleyerek kaydır' },
     castles_page: { title: 'Kaleler', subtitle: '24 önemli kale — fotoğraflar, el değiştirme kronolojisi ve üç dilli isimlerle.', all: 'Tümü' },
     sources_page: { title: 'Kaynaklar', subtitle: 'Altı İslâm kaynağından karşılaştırmalı bakış' },
     source_detail: { back: 'Kaynaklara dön', time_dist: 'Zaman Dağılımı (On Yıllık)', event_types: 'Olay Türleri', outcomes: 'Sonuçlar', no_outcome: 'Bu kaynak için sonuç verisi bulunmamaktadır.', geo_dist: 'Coğrafi Dağılım', events: 'Olaylar', not_found: 'Kaynak bulunamadı', records: 'kayıt', network_title: 'Olay Ağı', network_legend: 'Ağ Açıklaması', network_hub: 'Konum düğümü', network_leaf: 'Olay düğümü', network_temporal: 'Zamansal bağlantı' },
@@ -116,13 +117,13 @@ const SAL_T = {
   },
   en: {
     title: 'Salibiyyāt',
-    sub: '6 sources · 790 events · 24 castles · 1096–1438',
+    sub: 'Dated records',
     loading: 'Loading Salibiyyāt data…',
     tabMap: 'Map',
     tabTimeline: 'Timeline',
     tabSources: 'Sources',
     tabCompare: 'Compare',
-    totalEvents: 'events',
+    totalEvents: 'events', allEvents: 'total events',
     sourceCount: 'sources',
     castleCount: 'castles',
     clusterCount: 'multi-source points',
@@ -164,7 +165,7 @@ const SAL_T = {
     tabCastles: 'Castles',
     tabSources2: 'Sources',
     routes_page: { title: 'Crusade Routes', subtitle_ar: 'مسارات الحملات الصليبية', subtitle: '11 routes across 79 waypoints — by land and sea.', land_route: 'Land Route', sea_route: 'Sea Route', stops: 'stops', leaders: 'Leaders', select_route: 'Select a route' },
-    timeline: { title: 'Timeline', title_ar: 'الجدول الزمني', subtitle: 'Chronological flow of {{count}} events between 1096–1466.', source_filter: 'Source', type_filter: 'Event Type', all: 'All', showing: 'Showing {{count}} events', distribution: 'Distribution', zoom_hint: 'Scroll to zoom, drag to pan' },
+    timeline: { title: 'Timeline', title_ar: 'الجدول الزمني', subtitle: 'Dated events: {{count}}', undated: 'Events omitted because the year is unknown: {{count}}.', empty: 'No dated events in this selection.', source_filter: 'Source', type_filter: 'Event Type', all: 'All', showing: 'Showing {{count}} events', distribution: 'Distribution', zoom_hint: 'Scroll to zoom, drag to pan' },
     castles_page: { title: 'Castles', subtitle: '24 notable castles — photographs, ownership chronology, and trilingual names.', all: 'All' },
     sources_page: { title: 'Sources', subtitle: 'Comparative view from six Islamic sources' },
     source_detail: { back: 'Back to sources', time_dist: 'Time Distribution (Decades)', event_types: 'Event Types', outcomes: 'Outcomes', no_outcome: 'No outcome data for this source.', geo_dist: 'Geographic Distribution', events: 'Events', not_found: 'Source not found', records: 'records', network_title: 'Event Network', network_legend: 'Network Legend', network_hub: 'Location hub', network_leaf: 'Event node', network_temporal: 'Temporal link' },
@@ -172,11 +173,15 @@ const SAL_T = {
   },
   ar: {
     title: 'صليبيات',
-    sub: '٦ مصادر · ٧٩٠ حدثاً · ٢٤ قلعة · ١٠٩٦–١٤٣٨',
+    sub: 'السجلات المؤرخة',
     loading: 'جاري تحميل بيانات الصليبيات…',
     tabMap: 'خريطة',
     tabCompare: 'مقارنة',
-    totalEvents: 'حدث',
+    totalEvents: 'حدث', allEvents: 'حدث إجمالًا',
+    sourceCount: 'مصادر',
+    castleCount: 'قلعة',
+    clusterCount: 'موضع متعدد المصادر',
+    boundaries: 'حدود الدول',
     search: 'ابحث عن الأحداث…',
     entries: 'حدث',
     noSelection: 'اضغط على حدث لعرض التفاصيل',
@@ -191,7 +196,7 @@ const SAL_T = {
     tabCastles: 'القلاع',
     tabSources2: 'المصادر',
     routes_page: { title: 'مسارات الحملات الصليبية', subtitle_ar: 'مسارات الحملات الصليبية', subtitle: '11 مسارًا عبر 79 محطة — برًّا وبحرًا.', land_route: 'الطريق البري', sea_route: 'الطريق البحري', stops: 'محطة', leaders: 'القادة', select_route: 'اختر مسارًا' },
-    timeline: { title: 'الجدول الزمني', title_ar: 'الجدول الزمني', subtitle: 'التدفق الزمني للأحداث بين 1096–1466.', source_filter: 'المصدر', type_filter: 'نوع الحدث', all: 'الكل', showing: 'عرض {{count}} حدثًا', distribution: 'التوزيع', zoom_hint: 'قم بالتمرير للتكبير، واسحب للتحريك' },
+    timeline: { title: 'الجدول الزمني', title_ar: 'الجدول الزمني', subtitle: 'الأحداث المؤرخة: {{count}}', undated: 'عدد الأحداث المستبعدة لغياب السنة: {{count}}.', empty: 'لا توجد أحداث مؤرخة في هذا الاختيار.', source_filter: 'المصدر', type_filter: 'نوع الحدث', all: 'الكل', showing: 'عرض {{count}} حدثًا', distribution: 'التوزيع', zoom_hint: 'قم بالتمرير للتكبير، واسحب للتحريك' },
     castles_page: { title: 'القلاع', subtitle: '24 قلعة بارزة — صور وتسلسل الملكية وأسماء ثلاثية اللغة.', all: 'الكل' },
     sources_page: { title: 'المصادر', subtitle: 'نظرة مقارنة من ستة مصادر إسلامية' },
     source_detail: { back: 'العودة', time_dist: 'التوزيع الزمني', event_types: 'أنواع الأحداث', outcomes: 'النتائج', no_outcome: 'لا توجد بيانات نتائج.', geo_dist: 'التوزيع الجغرافي', events: 'الأحداث', not_found: 'المصدر غير موجود', records: 'سجل', network_title: 'شبكة الأحداث', network_legend: 'مفتاح الشبكة', network_hub: 'عقدة الموقع', network_leaf: 'عقدة الحدث', network_temporal: 'رابط زمني' },
@@ -201,7 +206,10 @@ const SAL_T = {
 
 /* ═══ Helpers ═══ */
 function buildStats(data) {
+  const years = (data.events || []).map(e => e.year).filter(Number.isInteger);
   return {
+    firstYear: years.length ? Math.min(...years) : null,
+    lastYear: years.length ? Math.max(...years) : null,
     events: data.events?.length || 0,
     sources: data.sources?.length || 0,
     castles: data.castles?.length || 0,
@@ -219,7 +227,6 @@ function SalibiyyatViewInner({ lang, initialSearch, onNavigate }) {
   const sources = useMemo(() => rawData?.sources || [], [rawData]);
   const clusters = useMemo(() => rawData?.clusters || [], [rawData]);
   const boundaries = useMemo(() => rawData?.boundaries || [], [rawData]);
-  const boundaryYears = useMemo(() => rawData?.boundary_years || [], [rawData]);
   const routes = useMemo(() => rawData?.routes || [], [rawData]);
   const enums = useMemo(() => rawData?.enums || {}, [rawData]);
   const crossRefs = useMemo(() => rawData?.cross_refs || {}, [rawData]);
@@ -255,9 +262,9 @@ function SalibiyyatViewInner({ lang, initialSearch, onNavigate }) {
 
   const SRC_NAMES_MAP = useMemo(() => {
     const m = {};
-    sources.forEach(s => { m[s.short] = s.full_tr; });
+    sources.forEach(s => { m[s.short] = s[`name_${lang}`] || s.name_en || s.name_tr || s.short; });
     return m;
-  }, [sources]);
+  }, [sources, lang]);
 
   const SOURCE_ID_TO_SHORT = useMemo(() => {
     const m = {};
@@ -266,19 +273,14 @@ function SalibiyyatViewInner({ lang, initialSearch, onNavigate }) {
   }, [sources]);
 
   const enrichedEvents = useMemo(() =>
-    events.map(e => ({ ...e, source_short: e.s || SOURCE_ID_TO_SHORT[e.source_id] || e.source_id })),
+    events.map(e => ({ ...e, source_short: e.source_short || e.s || SOURCE_ID_TO_SHORT[e.source_id] || e.source_id })),
     [events, SOURCE_ID_TO_SHORT]
   );
 
-  const EVENT_TYPE_LABELS = {
-    battle: 'Muharebe', siege: 'Kuşatma', conquest: 'Fetih', diplomacy: 'Diplomasi',
-    treaty: 'Antlaşma', death: 'Vefat', raid: 'Akın', military: 'Askerî',
-    event: 'Olay', naval: 'Deniz', anecdote: 'Anekdot', assassination: 'Suikast',
-    captivity: 'Esaret', encounter: 'Karşılaşma',
-    muslim_conquest: 'İslâm Fethi', muslim_capture: 'İslâm Zaptı',
-    crusader_capture: 'Haçlı Zaptı', muslim_victory: 'İslâm Zaferi',
-    muslim_defeat: 'İslâm Mağlubiyeti', crusader_defeat: 'Haçlı Mağlubiyeti',
-  };
+  const EVENT_TYPE_LABELS = useMemo(() => Object.fromEntries(
+    Object.entries(enums.event_types || {}).map(([key, names]) =>
+      [key, names[lang] || names.en || names.tr || key])
+  ), [enums, lang]);
 
   const OUTCOME_LABELS = {
     muslim_victory: 'İslâm Zaferi', crusader_victory: 'Haçlı Zaferi',
@@ -360,6 +362,8 @@ function SalibiyyatViewInner({ lang, initialSearch, onNavigate }) {
 
   const selectedEvent = selectedId ? events.find(e => e.id === selectedId) : null;
   const selectedCastle = selectedCastleId ? castles.find(c => c.id === selectedCastleId) : null;
+  useCardOpen(selectedEvent?.id, 'event');
+  useCardOpen(selectedCastle?.id, 'castle');
 
   if (loading || !rawData) return <SkeletonLoader variant="list" rows={10} message={tr.loading} />;
   if (error) return (
@@ -378,10 +382,14 @@ function SalibiyyatViewInner({ lang, initialSearch, onNavigate }) {
       <div className="sal-header">
         <div className="sal-header-info">
           <h2 className="sal-title">⚔️ {tr.title}</h2>
-          <span className="sal-subtitle">{tr.sub}</span>
+          {stats.firstYear != null && (
+            <span className="sal-subtitle">{tr.sub} · <bdi dir="ltr">
+              {stats.firstYear === stats.lastYear ? stats.firstYear : `${stats.firstYear}–${stats.lastYear}`}
+            </bdi></span>
+          )}
         </div>
         <div className="sal-header-stats">
-          <span className="sal-stat"><strong>{stats.events}</strong> {tr.totalEvents}</span>
+          <span className="sal-stat"><strong>{stats.events}</strong> {activeTab === 'timeline2' ? tr.allEvents : tr.totalEvents}</span>
           <span className="sal-stat-sep">·</span>
           <span className="sal-stat"><strong>{stats.sources}</strong> {tr.sourceCount}</span>
           <span className="sal-stat-sep">·</span>
@@ -408,11 +416,11 @@ function SalibiyyatViewInner({ lang, initialSearch, onNavigate }) {
       </div>
 
       {/* ── Mobile toggle ── */}
-      <div className="sal-mobile-toggle">
+      {activeTab === 'map' && <div className="sal-mobile-toggle">
         <button className={showMobile === 'list' ? 'active' : ''} onClick={() => setShowMobile('list')}>☰ {tr.tabList}</button>
         <button className={showMobile === 'map' ? 'active' : ''} onClick={() => setShowMobile('map')}>🗺 {tr.tabMap}</button>
         {(selectedEvent || selectedCastle) && <button className={showMobile === 'card' ? 'active' : ''} onClick={() => setShowMobile('card')}>📋 {tr.tabDetail}</button>}
-      </div>
+      </div>}
 
       {activeTab === 'map' ? (
         /* ── Map view: 3 column ── */
@@ -437,7 +445,7 @@ function SalibiyyatViewInner({ lang, initialSearch, onNavigate }) {
               lang={lang} tr={tr}
               events={filtered} allEvents={events}
               castles={castles} sources={sources} sourceMap={sourceMap}
-              boundaries={boundaries} boundaryYears={boundaryYears}
+              boundaries={boundaries}
               routes={routes} clusters={clusters}
               selectedId={selectedId} selectedEvent={selectedEvent}
               selectedCastleId={selectedCastleId} selectedCastle={selectedCastle}
@@ -474,7 +482,7 @@ function SalibiyyatViewInner({ lang, initialSearch, onNavigate }) {
       ) : activeTab === 'timeline2' ? (
         <div className="sal-subtab-wrap">
           <SalibiyyatTimeline
-            events={enrichedEvents} sources={sources}
+            lang={lang} events={enrichedEvents} sources={sources}
             srcColors={SRC_COLORS_MAP} srcNames={SRC_NAMES_MAP}
             eventTypeLabels={EVENT_TYPE_LABELS} tr={tr}
           />

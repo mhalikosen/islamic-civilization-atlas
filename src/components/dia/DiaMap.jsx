@@ -1,3 +1,4 @@
+import { addBasemap } from '../../config/basemap';
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import L from 'leaflet';
 
@@ -79,9 +80,7 @@ export default function DiaMap({ lang, td, data, geoData, lookup, filtered, onSe
       attributionControl: false,
     });
 
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-      maxZoom: 19,
-    }).addTo(map);
+    addBasemap(map, 19);
 
     map.on('zoomend', () => setZoom(map.getZoom()));
     mapInstanceRef.current = map;

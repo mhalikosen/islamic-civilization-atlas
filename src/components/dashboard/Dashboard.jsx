@@ -158,7 +158,7 @@ export default function Dashboard({ lang, t: tProp, onTabChange }) {
     { key: 'rihla', icon: '🧭', count: 317, label: { tr: 'Durak (İbn Battûta)', en: 'Stops (Ibn Battuta)' }[lang], tab: 'rihla' },
     { key: 'evliya', icon: '🐫', count: 5444, label: { tr: 'Durak (Evliyâ Çelebi)', en: 'Stops (Evliya Çelebi)' }[lang], tab: 'evliya' },
     { key: 'salibiyyat', icon: '⚔️', count: 790, label: { tr: 'Olay (Salibiyyât)', en: 'Events (Crusades)' }[lang], tab: 'salibiyyat' },
-    { key: 'science', icon: '🔬', count: 186, label: { tr: 'Bilim Atlası', en: 'Science Atlas' }[lang], tab: 'science' },
+    { key: 'science', icon: '🔬', count: import.meta.env.ATLAS_SCIENCE_COUNT, label: { tr: 'Bilim Atlası', en: 'Science Atlas', ar: 'أطلس العلوم' }[lang], tab: 'science' },
   ], [lang]);
 
   /* Era distribution */
@@ -321,7 +321,9 @@ export default function Dashboard({ lang, t: tProp, onTabChange }) {
               { icon: '🧭', name: 'İbn Battûta', count: '317', scope: '14. yy.', tab: 'rihla', desc: { tr: 'Rihle seyahat durakları', en: 'Rihla travel stops' }[lang] },
               { icon: '🐫', name: 'Evliyâ Çelebi', count: '5,444', scope: '17. yy.', tab: 'evliya', desc: { tr: 'Seyahatnâme durakları', en: 'Seyahatname travel stops' }[lang] },
               { icon: '⚔️', name: 'Salibiyyât', count: '790', scope: '1096–1438', tab: 'salibiyyat', desc: { tr: 'Haçlı seferleri olayları', en: 'Crusade events' }[lang] },
-              { icon: '🔬', name: 'Bilim Atlası', count: '186', scope: '8–15. yy.', tab: 'science', desc: { tr: 'İslam bilim tarihi', en: 'Islamic science history' }[lang] },
+              { icon: '🔬', name: { tr: 'Bilim Atlası', en: 'Science Atlas', ar: 'أطلس العلوم' }[lang],
+                count: import.meta.env.ATLAS_SCIENCE_COUNT, scope: { tr: 'Âlim kaydı', en: 'Scholar records', ar: 'سجلات العلماء' }[lang],
+                tab: 'science', desc: { tr: 'İslam bilim tarihi', en: 'History of Islamic science', ar: 'تاريخ العلوم الإسلامية' }[lang] },
             ].map(src => (
               <div key={src.name} className="dash-source-card" onClick={() => goTab(src.tab)} role="button" tabIndex={0}>
                 <div className="dash-source-header">

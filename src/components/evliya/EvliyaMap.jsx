@@ -1,3 +1,4 @@
+import { addBasemap } from '../../config/basemap';
 /**
  * EvliyaMap.jsx — Leaflet harita + MarkerCluster
  * 5,444 marker clustering ile performans optimizasyonu
@@ -63,10 +64,7 @@ export default function EvliyaMap({
       zoomControl: false,
     });
 
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-      attribution: '© OpenStreetMap © CARTO',
-      maxZoom: 19,
-    }).addTo(mapInstance.current);
+    addBasemap(mapInstance.current, 19);
 
     L.control.zoom({ position: 'topright' }).addTo(mapInstance.current);
 

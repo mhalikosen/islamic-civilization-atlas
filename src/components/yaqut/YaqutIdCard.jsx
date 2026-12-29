@@ -17,6 +17,21 @@ const PERIOD_BADGE = {
   legendary: { tr: 'Efsanevî', en: 'Legendary', color: '#ce93d8' },
 };
 
+// year_h bazen "ilk dönem" gibi bir açıklama. Yalnız sayısal yıl
+// ve aralıklar H işareti taşır. Açıklamalar kaynakta yalnız Türkçe.
+function eventRows(events) {
+  if (!Array.isArray(events)) return [];
+  return events.filter(ev => typeof ev?.description_tr === 'string' && ev.description_tr.trim())
+    .map(ev => {
+      const raw = String(ev.year_h ?? '').trim();
+      const year = /^\d+(?:[-–]\d+)?$/.test(raw) ? raw : '';
+      const period = year ? '' : raw || ev.period || '';
+      // Only display a CE year if the record itself supplies one.
+      const ce = ev.year_ce ?? ev.year_gregorian;
+      return { year, ce: Number.isInteger(ce) ? ce : null, period, description: ev.description_tr };
+    });
+}
+
 export default function YaqutIdCard({ lang, ty, entry, detail, onClose, onLoadDetail }) {
   const t = T[lang];
   const [showFullText, setShowFullText] = useState(false);
@@ -61,6 +76,7 @@ export default function YaqutIdCard({ lang, ty, entry, detail, onClose, onLoadDe
     : (lang === "tr" ? entry.st : entry.se);
   const geoType = (lang === "tr" ? entry.gtt : entry.gte);
   const periodBadge = PERIOD_BADGE[entry.hp] || null;
+  const events = eventRows(detail?.ev);
 
   const xrefTotal = crossRefPersons.length;
   const xrefPages = Math.ceil(xrefTotal / XREF_PER_PAGE);
@@ -181,19 +197,31 @@ export default function YaqutIdCard({ lang, ty, entry, detail, onClose, onLoadDe
       )}
 
       {/* Historical Events — collapsible */}
-      {detail && detail.ev && detail.ev.length > 0 && (
+      {events.length > 0 && (
         <div className="yaqut-idcard-section">
           <button className="yaqut-section-toggle" onClick={() => setEventsExpanded(p => !p)}
             aria-expanded={eventsExpanded}>
-            📅 {ty.events || 'Tarihî Olaylar'} ({detail.ev.length})
+            📅 {ty.events} ({events.length})
             <span className="yaqut-toggle-arrow">{eventsExpanded ? '▾' : '▸'}</span>
           </button>
           <div className={`yaqut-collapsible${eventsExpanded ? ' expanded' : ' collapsed'}`}>
             <div className="yaqut-events-list">
-              {detail.ev.map((ev, i) => (
+              {events.map(({ year, ce, period, description }, i) => (
                 <div key={i} className="yaqut-event-item">
-                  {ev.y && <span className="yaqut-event-year">{ev.y} H</span>}
-                  <span className="yaqut-event-desc">{ev.d}</span>
+                  {(year || ce !== null) && (
+                    <span className="yaqut-event-year">
+                      {year && <bdi dir="ltr">{year} {{ tr: 'H', en: 'AH', ar: 'هـ' }[lang]}</bdi>}
+                      {year && ce !== null && ' / '}
+                      {ce !== null && <bdi dir="ltr">{ce} {{ tr: 'MS', en: 'CE', ar: 'م' }[lang]}</bdi>}
+                    </span>
+                  )}
+                  <span className="yaqut-event-desc" lang="tr" dir="ltr">
+                    {lang !== 'tr' && (
+                      <span title={lang === 'ar' ? 'بالتركية فقط — لا ترجمة في البيانات' : 'Turkish only — no translation in the data'}
+                        style={{ fontSize: 9, border: '1px solid currentColor', borderRadius: 4, padding: '0 3px', marginInlineEnd: 4, opacity: .7 }}>TR</span>
+                    )}
+                    {period && <strong>{period} · </strong>}{description}
+                  </span>
                 </div>
               ))}
             </div>

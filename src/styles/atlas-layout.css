@@ -1,0 +1,276 @@
+/* Map requests and labels are identical in both themes. Only tint the base layer. */
+:root:not([data-theme="light"]) .leaflet-layer.atlas-basemap {
+  filter: invert(.91) hue-rotate(180deg) saturate(.65);
+}
+.leaflet-container .leaflet-control-attribution {
+  background: rgba(255,255,255,.95);
+  color: #182738;
+  font-size: 11px;
+  line-height: 1.5;
+  direction: ltr;
+}
+.leaflet-container .leaflet-control-attribution a {
+  color: #14527c;
+  text-decoration: underline;
+}
+.atlas-map-warning {
+  position: absolute;
+  top: 42%;
+  left: 50%;
+  transform: translate(-50%,-50%);
+  width: max-content;
+  max-width: 86%;
+  padding: 6px 10px;
+  z-index: 650;
+  color: var(--cream);
+  background: var(--bg2);
+  border: 1px solid var(--gold);
+  border-radius: 6px;
+  text-align: center;
+  pointer-events: none;
+}
+
+.app { height: 100dvh; }
+.app .main { min-height: 0; }
+.app .header {
+  position: relative;
+  flex: none;
+  gap: 10px;
+  z-index: 1500;
+}
+.header .header-nav-grouped,
+.header .header-search-desktop,
+.header .search-input { flex: 1; min-width: 0; }
+.header .header-search-desktop { display: block; }
+.header .header-left, .header .header-utils { flex: none; }
+.header .search-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
+.header .search-chip { flex: none; }
+.header .search-dropdown { max-height: min(56dvh, 480px); overflow-y: auto; }
+.header .nav-dropdown-panel { max-height: calc(100dvh - 138px); overflow-y: auto; }
+.nav-dropdown:not(.open) .nav-dropdown-panel,
+.lang-dropdown:not(.open) .lang-dropdown-panel { visibility: hidden; }
+[dir="rtl"] .lang-dropdown-panel { left: 0; right: auto; }
+dialog.about-modal-rich { margin: auto; color: var(--cream); max-height: 88dvh; }
+dialog.about-modal-rich::backdrop { background: rgba(5,10,18,.75); }
+
+@media screen and (min-width: 769px) and (max-width: 1365px) {
+  .app .header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: 6px 12px;
+    gap: 4px;
+  }
+  .header .header-nav-grouped { grid-column: 1 / -1; grid-row: 2; }
+  .header .header-utils { grid-column: 2; grid-row: 1 / 2; }
+  .header .header-search-desktop { margin-inline-start: 6px; }
+  .header .search-dropdown { max-height: calc(100dvh - 145px); }
+}
+@media screen and (max-width: 768px) {
+  .app .header-search-mobile {
+    display: block;
+    position: static;
+    padding: 0;
+    background: none;
+    border: 0;
+    flex: 1;
+    min-width: 0;
+  }
+  .header .header-search-mobile .search-wrap { position: static; }
+  .header .header-search-mobile .search-dropdown {
+    position: absolute;
+    inset: calc(100% + 2px) 4px auto;
+    max-height: min(55dvh, 420px);
+  }
+  .header .search-input { font-size: 16px; }
+  .header .search-chip { min-height: 24px; }
+  .header .search-chip-label { display: inline; }
+  .header .h-sub { display: none; }
+}
+
+/* Keep the time controls in a separate row outside Leaflet's stacking context. */
+.map-layout { position: relative; }
+.map-layout .map-area {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+}
+.map-area .map-canvas {
+  grid-row: 1 / 2;
+  min-height: 0;
+  isolation: isolate;
+}
+.map-area .atlas-map-tools {
+  position: absolute;
+  grid-row: 1 / 2;
+  top: 9px;
+  left: 8px;
+  right: 54px;
+  z-index: 810;
+  display: flex;
+  gap: 6px;
+  pointer-events: none;
+}
+.atlas-map-tools button {
+  position: static;
+  min-height: 36px;
+  min-width: 0;
+  pointer-events: auto;
+}
+.atlas-map-tools .tour-trigger { margin-inline-end: auto; }
+.map-area .tbar {
+  grid-row: 2;
+  position: relative;
+  background: var(--bg);
+  padding: 5px 154px 8px;
+  border-top: 1px solid var(--border);
+}
+.map-area .tbar-controls .tbar-play { position: static; }
+.map-area .tbar-controls > * { min-height: 36px; }
+.map-area .tbar-controls button { min-width: 36px; }
+.map-area .tbar-era { margin: 2px auto 0; line-height: 1.25; pointer-events: none; }
+.map-area .tbar-range {
+  display: block;
+  margin: 0 auto;
+  padding: 0;
+  height: 24px;
+  cursor: pointer;
+  direction: inherit;
+  background: linear-gradient(var(--border), var(--border)) center / 100% 5px no-repeat;
+}
+.map-area .tbar-range:focus-visible { outline: 2px solid var(--gold); }
+.map-area .tbar-ticks {
+  position: relative;
+  display: block;
+  max-width: 786px;
+  width: calc(100% - 14px);
+  margin: 0 auto;
+  height: 1.25em;
+  line-height: 1.25;
+  font-size: 11px;
+  pointer-events: none;
+  opacity: .85;
+}
+.map-area .tbar-ticks span { position: absolute; transform: translateX(-50%); }
+[dir="rtl"] .map-area .tbar-ticks span { transform: translateX(50%); }
+[dir="rtl"] .map-area .tbar-step { transform: scaleX(-1); }
+.map-area .yip, .map-area .smm-controls, .map-area .heatmap-controls, .map-area .tour-panel {
+  grid-row: 1 / 2;
+  bottom: 22px;
+  max-height: max(32px, calc(100% - 92px));
+  overflow-y: auto;
+}
+.map-area .yip { pointer-events: none; }
+.map-area .yip > * { pointer-events: auto; }
+.map-area .yip-collapsed .yip-row { max-width: 100%; }
+.map-area .yip-collapsed { width: fit-content; max-width: calc(100% - 132px); }
+.map-area .map-legend { left: auto; inset-inline-start: 10px; max-height: calc(100% - 48px); }
+.map-area .tour-overlay { z-index: 1100; }
+.map-area .tour-select { max-height: 95%; }
+.map-layout .map-filter-fab { bottom: 24px; left: auto; inset-inline-start: 8px; }
+@media screen and (max-width: 1100px) {
+  .app:has(.map-layout) .fb-trigger { padding: 12px; border-radius: 50%; }
+  .app:has(.map-layout) .fb-trigger-text { display: none; }
+  .map-area .tbar { padding-inline: 70px; }
+  .map-area .legend-closed :is(.legend-toggle-label,.legend-toggle-hint) { display: none; }
+  .atlas-map-tools button { padding-inline: 6px !important; }
+}
+@media screen and (max-width: 768px) {
+  .map-area .atlas-map-tools { gap: 4px; }
+  .atlas-map-tools button {
+    flex: 1;
+    min-height: 42px;
+    padding-inline: 3px !important;
+    font-size: 11px !important;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+  }
+  .map-area .tbar { padding-inline: 62px; }
+  .map-area .tbar-controls > * { min-height: 42px; }
+  .map-area .tbar-controls button { min-width: 42px; }
+  .map-area .tbar-year-input { font-size: 16px; }
+  .map-area .map-legend { grid-row: 1 / 2; bottom: 22px; max-height: calc(100% - 82px); }
+  .map-area .yip:not(.yip-collapsed) { width: calc(100% - 132px); }
+  .map-area .tbar-era { font-size: 11px; }
+  .app:has(.map-layout) .fb-trigger { bottom: calc(80px + env(safe-area-inset-bottom, 0px)); }
+}
+@media screen and (max-width: 510px), screen and (max-height: 480px) {
+  .map-area .tbar-ticks { display: none; }
+}
+@media screen and (max-width: 359px) {
+  .map-area .tbar-controls { gap: 3px; }
+  .map-area .tbar-controls button { min-width: 36px; width: 36px; }
+}
+@media screen and (min-width: 769px) and (max-height: 500px) {
+  .app .main { padding-bottom: 0; }
+}
+@media screen and (max-height: 480px) {
+  .map-area .atlas-map-warning {
+    top: 52px;
+    transform: translateX(-50%);
+    max-width: calc(100% - 120px);
+    padding: 3px 6px;
+    font-size: 11px;
+    line-height: 1.25;
+  }
+  .header .h-sub { display: none; }
+  .app .header { padding-block: 3px; }
+  .header .logo { width: 30px; height: 30px; }
+  .map-area .tbar { padding-block: 2px; }
+  .map-area .tbar-era { font-size: 10px; }
+  .map-area .tbar-controls .tbar-play { height: 40px; width: 40px; }
+  .map-area .tbar-controls > * { min-height: 36px; }
+  .map-area .tbar-range { height: 19px; }
+  .map-layout .map-filter-fab { bottom: 12px; }
+  .map-area .legend-closed { max-height: none; }
+  .app:has(.map-layout) .fb-trigger { bottom: calc(56px + env(safe-area-inset-bottom, 0px)); }
+  .map-area .yip { max-height: max(32px, 33%); }
+  .map-area .tour-panel { max-height: calc(100% - 26px); }
+}
+
+@media screen and (max-width: 768px) and (max-height: 375px) {
+  .app .header .search-chips { display: none; }
+  .app .header:focus-within .search-chips { display: flex; }
+  .map-area .atlas-map-tools button { min-height: 36px; }
+  .map-area .atlas-map-warning { top: 47px; }
+}
+@media screen and (max-width: 540px) {
+  .map-area:has(.smm-controls) .heatmap-controls {
+    bottom: calc(50% - 12px);
+    max-height: calc(50% - 50px);
+  }
+  .map-area:has(.heatmap-controls) .smm-controls { max-height: calc(50% - 42px); }
+}
+/* Leave one line for the linked OSM attribution under map overlays. */
+.app :is(.sal-map-stats, .sal-minimap-label, .alam-histogram, .khitat-histogram,
+         .yaqut-histogram, .dia-map-info, .ei1-map-info, .lestrange-map-counter) {
+  bottom: 22px;
+}
+@media screen and (max-width: 768px) {
+  .app :is(.darp-stats-panel, .ca-legend, .rihla-legend) { bottom: 22px; }
+}
+
+/* Constrain maps to the space left between navigation and footer. */
+.app .main > :is(.city-atlas, .sal-view) { height: 100%; min-height: 0; }
+@media screen and (max-width: 900px) {
+  .sal-view .sal-legend {
+    display: flex;
+    gap: 12px;
+    bottom: 25px;
+    padding: 6px 8px;
+    overflow: auto;
+    max-height: 40px;
+  }
+  .sal-view .sal-map-stats { display: none; }
+  .sal-view .sal-boundary-slider { bottom: 68px; }
+  .sal-view .atlas-map-warning { top: 20%; max-width: calc(100% - 110px); }
+}
+@media screen and (max-height: 500px) {
+  .sal-view .sal-header { display: none; }
+  .sal-view .sal-tab-btn { padding: 5px 8px; white-space: nowrap; }
+  .sal-view .sal-map-wrapper { overflow: auto; }
+  .sal-view .sal-map-container { min-height: 195px; }
+  .sal-view .sal-map-area { overflow: auto; }
+  .sal-view .sal-map-wrapper { min-height: 240px; }
+}

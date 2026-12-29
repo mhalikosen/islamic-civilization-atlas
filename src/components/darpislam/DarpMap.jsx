@@ -1,3 +1,4 @@
+import { addBasemap } from '../../config/basemap';
 import { useEffect, useRef, useMemo } from 'react';
 import L from 'leaflet';
 
@@ -48,11 +49,7 @@ export default function DarpMap({ mints, selectedMint, onSelect, center, zoom, l
       zoomControl: true,
     });
 
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-      attribution: '© OpenStreetMap © CARTO',
-      subdomains: 'abcd',
-      maxZoom: 19,
-    }).addTo(map);
+    addBasemap(map, 19);
 
     mapInstance.current = map;
     markersRef.current = L.layerGroup().addTo(map);
